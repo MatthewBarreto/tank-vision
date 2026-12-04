@@ -1,0 +1,9 @@
+{
+  "comment": "PROPOSED defaults, not hardware-verified. Tune with scripts/diagnose.py on saved Pi frames and log changes in docs/EXPERIMENTS.md.",
+  "color": {"hue_center": 179, "hue_tolerance": 10, "sat_min": 100, "sat_max": 255,
+            "val_min": 50, "val_max": 255, "open_kernel": 3, "close_kernel": 9},
+  "shape": {"min_area_fraction": 0.002, "max_area_fraction": 0.6, "min_aspect": 0.8,
+            "max_aspect": 4.0, "expected_aspect": 1.6, "min_extent": 0.5,
+            "min_solidity": 0.8, "expected_extent": 0.82, "min_score": 0.35},
+  "tracker": {"confirm_hits": 3, "max_misses": 5, "min_iou": 0.2, "smoothing": 0.5}
+}

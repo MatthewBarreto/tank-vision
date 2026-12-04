@@ -1,0 +1,55 @@
+# Tank vision: red cup detection
+
+Raspberry Pi 4 + Pi camera (OV5647) vision for the two-tank project: find a red
+cup, draw a bounding box, track it, and emit messages shaped for a future ROS 2 node.
+
+Status as of 2026-12-04: **software tests pass on a laptop with synthetic
+images only. Nothing in this repository has been verified on the Pi camera yet.**
+See [docs/REVIEW.md](docs/REVIEW.md) for the engineering review and
+[docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) for the hardware log.
+
+## Layout
+
+| Path | Purpose |
+| --- | --- |
+| `tank_vision/config.py` | Typed thresholds, loadable from `config/red_cup.json` |
+| `tank_vision/color.py` | HSV mask with correct red hue wrap-around; patch sampling |
+| `tank_vision/shape.py` | Contour metrics and cup-shape rules, with rejection reasons |
+| `tank_vision/detector.py` | Colour + shape into a ranked result per frame |
+| `tank_vision/tracker.py` | Single-target tracker: tentative, confirmed, coasting |
+| `tank_vision/messages.py` | JSON messages mirroring `vision_msgs/Detection2D` |
+| `tank_vision/sources.py` | Picamera2, saved-image and video frame sources |
+| `scripts/run_live.py` | Live camera or replay loop with windows, logging, frame saving |
+| `scripts/diagnose.py` | Explain, per contour, why a saved frame did or did not detect |
+| `legacy/red_cup_v0.py` | The original script, unchanged, for comparison |
+| `tests/` | pytest suite with synthetic scenes |
+
+## Laptop: run the tests
+
+```sh
+python3 -m venv .venv && . .venv/bin/activate
+pip install numpy opencv-python-headless pytest
+python -m pytest
+```
+
+## Raspberry Pi: run live
+
+```sh
+sudo apt install python3-picamera2 python3-opencv python3-numpy
+cd ~/tank-vision
+python3 scripts/run_live.py                  # windows on the Pi desktop / VNC
+python3 scripts/run_live.py --rotate180      # if the image is upside down
+python3 scripts/run_live.py --headless --seconds 30 --jsonl run.jsonl
+```
+
+In the window: click the cup to print a 5x5 HSV patch sample, press **S** to save
+the raw frame (PNG) and mask into `captures/`, **Q** to quit.
+
+## Tune offline from saved frames
+
+```sh
+python3 scripts/diagnose.py captures/*.png --config config/red_cup.json
+```
+
+Each red region is listed with area, aspect, extent, solidity and the rule that
+rejected it, and `diag/` gets the raw mask, cleaned mask and overlay images.

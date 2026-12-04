@@ -1,0 +1,13 @@
+[project]
+name = "tank-vision"
+version = "0.1.0"
+description = "Raspberry Pi red cup detection and tracking for the tank project"
+requires-python = ">=3.9"
+dependencies = ["numpy", "opencv-python-headless"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "tank_vision"]
+addopts = "--doctest-modules -q"
