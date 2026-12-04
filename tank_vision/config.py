@@ -60,6 +60,43 @@ class ShapeConfig:
 
 
 @dataclass(frozen=True)
+class ObjectModelConfig:
+    """Real-world size of the target, used to reject red things of the wrong size.
+
+    Pinhole camera: an object H metres tall at distance Z appears h = fx * H / Z
+    pixels tall. Width and height must imply the SAME distance (within
+    size_tolerance), and that distance must be plausible. A red door, shirt or
+    hand gives inconsistent or implausible distances and is rejected.
+
+    red_height_m / red_width_m are the size of the SOLID RED REGION the camera
+    sees, not the whole cup: on a printed holiday cup they can differ. MEASURE
+    THEM; the defaults are placeholders and the model is disabled until set.
+    fx_px must come from scripts/calibrate_focal.py (or a full calibration) at
+    the resolution used for detection.
+    """
+    enabled: bool = False
+    red_height_m: float = 0.0
+    red_width_m: float = 0.0
+    fx_px: float = 0.0
+    fy_px: float = 0.0           # 0 = same as fx (square pixels)
+    min_distance_m: float = 0.15
+    max_distance_m: float = 4.0
+    size_tolerance: float = 0.30  # allowed relative disagreement of the two distance estimates
+    min_taper: float = 0.0        # top width / bottom width; 0 disables. A tapered cup is ~1.3-1.5
+    reject_truncated: bool = True  # box touching the frame edge has unreliable size
+
+    def __post_init__(self):
+        if self.enabled:
+            for name in ("red_height_m", "red_width_m", "fx_px"):
+                if getattr(self, name) <= 0:
+                    raise ValueError(f"object_model.{name} must be measured (> 0) when enabled")
+        if not 0 < self.min_distance_m < self.max_distance_m:
+            raise ValueError("need 0 < min_distance_m < max_distance_m")
+        if self.size_tolerance <= 0:
+            raise ValueError("size_tolerance must be > 0")
+
+
+@dataclass(frozen=True)
 class TrackerConfig:
     confirm_hits: int = 3        # consecutive matched frames before "confirmed"
     max_misses: int = 5          # frames to coast before "lost"
@@ -105,20 +142,21 @@ class VisionConfig:
     color: ColorConfig = field(default_factory=ColorConfig)
     shape: ShapeConfig = field(default_factory=ShapeConfig)
     tracker: TrackerConfig = field(default_factory=TrackerConfig)
+    object_model: ObjectModelConfig = field(default_factory=ObjectModelConfig)
     targeting: TargetingConfig = field(default_factory=TargetingConfig)
 
     @classmethod
     def from_dict(cls, data: dict) -> "VisionConfig":
         parts = {}
         for f, typ in (("color", ColorConfig), ("shape", ShapeConfig), ("tracker", TrackerConfig),
-                         ("targeting", TargetingConfig)):
+                         ("object_model", ObjectModelConfig), ("targeting", TargetingConfig)):
             section = data.get(f, {})
             known = {x.name for x in fields(typ)}
             unknown = set(section) - known
             if unknown:
                 raise ValueError(f"unknown {f} keys: {sorted(unknown)}")
             parts[f] = typ(**section)
-        unknown_sections = set(data) - {"color", "shape", "tracker", "targeting", "comment"}
+        unknown_sections = set(data) - {"color", "shape", "tracker", "object_model", "targeting", "comment"}
         if unknown_sections:
             raise ValueError(f"unknown config sections: {sorted(unknown_sections)}")
         return cls(**parts)

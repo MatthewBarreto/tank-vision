@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 import cv2
 import numpy as np
 
-from .config import ShapeConfig
+from .config import ObjectModelConfig, ShapeConfig
 
 
 @dataclass
@@ -25,6 +25,9 @@ class ShapeResult:
     solidity: float    # area / hull area
     touches_edge: bool
     score: float = 0.0
+    taper: float | None = None        # mask width near top / near bottom
+    distance_m: float | None = None   # from the object model, if enabled
+    size_mismatch: float | None = None  # |ln(Z_from_height / Z_from_width)|
     reasons: list[str] = field(default_factory=list)
 
     @property
@@ -39,7 +42,10 @@ class ShapeResult:
         status = "ACCEPT" if self.accepted else "REJECT(" + ",".join(self.reasons) + ")"
         return (f"{status} bbox=({self.x},{self.y},{self.w},{self.h}) area={self.area:.0f} "
                 f"aspect={self.aspect:.2f} extent={self.extent:.2f} solidity={self.solidity:.2f} "
-                f"score={self.score:.2f}{' edge' if self.touches_edge else ''}")
+                f"score={self.score:.2f}"
+                + (f" taper={self.taper:.2f}" if self.taper is not None else "")
+                + (f" dist={self.distance_m:.2f}m" if self.distance_m is not None else "")
+                + (" edge" if self.touches_edge else ""))
 
 
 def measure(contour: np.ndarray, frame_shape: tuple[int, int]) -> ShapeResult | None:
@@ -56,6 +62,42 @@ def measure(contour: np.ndarray, frame_shape: tuple[int, int]) -> ShapeResult | 
         solidity=area / hull_area if hull_area > 0 else 0.0,
         touches_edge=x <= 0 or y <= 0 or x + w >= fw or y + h >= fh,
     )
+
+
+def taper(mask: np.ndarray, r: ShapeResult, band: float = 0.15) -> float | None:
+    """Ratio of mask width near the top to width near the bottom of the box."""
+    if r.h < 8:
+        return None
+    sub = mask[r.y:r.y + r.h, r.x:r.x + r.w] > 0
+
+    def width(row0, row1):
+        rows = sub[row0:row1]
+        return float(np.median(rows.sum(axis=1))) if rows.size else 0.0
+
+    k = max(1, int(r.h * band))
+    top, bottom = width(0, k), width(r.h - k, r.h)
+    return top / bottom if bottom > 0 else None
+
+
+def apply_object_model(r: ShapeResult, model: ObjectModelConfig) -> ShapeResult:
+    """Pinhole size consistency + distance plausibility. Adds reasons in place."""
+    if not model.enabled:
+        return r
+    if model.reject_truncated and r.touches_edge:
+        r.reasons.append("truncated")
+        return r
+    fy = model.fy_px or model.fx_px
+    z_h = fy * model.red_height_m / r.h
+    z_w = model.fx_px * model.red_width_m / r.w
+    r.distance_m = float(np.sqrt(z_h * z_w))
+    r.size_mismatch = float(abs(np.log(z_h / z_w)))
+    if r.size_mismatch > np.log(1 + model.size_tolerance):
+        r.reasons.append("size_mismatch")
+    if not model.min_distance_m <= r.distance_m <= model.max_distance_m:
+        r.reasons.append("implausible_distance")
+    if model.min_taper > 0 and (r.taper is None or r.taper < model.min_taper):
+        r.reasons.append("no_taper")
+    return r
 
 
 def score(r: ShapeResult, cfg: ShapeConfig) -> float:
@@ -86,13 +128,18 @@ def evaluate(r: ShapeResult, frame_shape: tuple[int, int], cfg: ShapeConfig) -> 
     return r
 
 
-def analyse(mask: np.ndarray, cfg: ShapeConfig) -> list[ShapeResult]:
+def analyse(mask: np.ndarray, cfg: ShapeConfig,
+            model: ObjectModelConfig | None = None) -> list[ShapeResult]:
     """Measure and gate every external contour. Sorted best-first."""
     contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     results = []
     for c in contours:
         r = measure(c, mask.shape)
         if r is not None:
-            results.append(evaluate(r, mask.shape, cfg))
+            r = evaluate(r, mask.shape, cfg)
+            r.taper = taper(mask, r)
+            if model is not None:
+                apply_object_model(r, model)
+            results.append(r)
     results.sort(key=lambda r: (r.accepted, r.score, r.area), reverse=True)
     return results

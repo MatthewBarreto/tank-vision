@@ -42,5 +42,17 @@
     "max_forward": 0.5,
     "max_reverse": 0.3,
     "turn_first_threshold": 0.4
+  },
+  "object_model": {
+    "enabled": false,
+    "red_height_m": 0.0,
+    "red_width_m": 0.0,
+    "fx_px": 0.0,
+    "fy_px": 0.0,
+    "min_distance_m": 0.15,
+    "max_distance_m": 4.0,
+    "size_tolerance": 0.3,
+    "min_taper": 0.0,
+    "reject_truncated": true
   }
 }

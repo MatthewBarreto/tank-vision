@@ -19,6 +19,7 @@ See [docs/REVIEW.md](docs/REVIEW.md) for the engineering review and
 | `tank_vision/shape.py` | Contour metrics and cup-shape rules, with rejection reasons |
 | `tank_vision/detector.py` | Colour + shape into a ranked result per frame |
 | `tank_vision/tracker.py` | Single-target tracker: tentative, confirmed, coasting |
+| `scripts/calibrate_focal.py` | Focal length (px) from cup frames at known distances |
 | `tank_vision/targeting.py` | Aim error, follow requests (turn/forward), hit scan |
 | `tank_vision/messages.py` | JSON messages mirroring `vision_msgs/Detection2D` |
 | `tank_vision/sources.py` | Picamera2, saved-image and video frame sources |
@@ -64,6 +65,21 @@ the next one. It prints `HIT #n` and logs a `tank-vision/hitscan-0.1` message.
 Profiles: `config/red_cup.json` (upright cup, taller than wide) and
 `config/red_tank.json` (tank, wider than tall). Use `--config config/red_tank.json`
 for the tank. Both are untuned starting points.
+
+## Make the cup the only thing it hits (size model)
+
+Colour and aspect alone accept any red thing of roughly the right shape. The
+object model adds the cup's real size: with a measured focal length, the box
+width and height must imply the same distance, and that distance must be
+plausible (0.15-4 m). Hits come only from confirmed tracks, and tracks only
+confirm from detections that pass this check.
+
+1. Measure the cup's solid red region (height and width, metres).
+2. Save frames at tape-measured distances, then run
+   `python3 scripts/calibrate_focal.py --red-height-m H --red-width-m W --shot frame.png 0.50 ...`
+3. Paste the printed `object_model` block into `config/red_cup.json`.
+
+Until then `object_model.enabled` is false.
 
 ## Tune offline from saved frames
 

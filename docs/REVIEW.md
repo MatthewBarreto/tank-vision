@@ -223,7 +223,22 @@ Engineering notes:
 5. **Scoring belongs to the game module.** The hit event carries evidence
    (track id, aim error, dwell, box) so Herver's resolver can decide damage.
 
-## 10. Repository practices
+## 10. Addendum: physical size model
+
+Matt asked that the cup be the only thing that can be hit. Added
+`ObjectModelConfig` and `shape.apply_object_model`: a pinhole size-consistency
+check (distance implied by box height must match distance implied by box width
+within 30%), a distance range, a truncation guard, and an optional taper check
+(top/bottom width). It is disabled until the real red-region size and focal
+length are measured, because the Pi run showed the cup's red region is about
+0.67 tall-to-wide, unlike a whole cup (~1.5). Using whole-cup dimensions would
+reject the real cup.
+
+Limits: a red object with the same proportions at a plausible distance still
+passes (for example a red can turned sideways). The size check removes most
+clutter; uniqueness still needs a marker or a learned detector (Section 6).
+
+## 11. Repository practices
 
 - Commit small slices: one behaviour change plus its test per commit.
 - Keep thresholds in `config/red_cup.json`, never edited inline.

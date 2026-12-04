@@ -39,6 +39,6 @@ class CupDetector:
         if bgr.ndim != 3 or bgr.shape[2] != 3 or bgr.dtype != np.uint8:
             raise ValueError("expected an HxWx3 uint8 BGR frame")
         hsv, mask = color.make_mask(bgr, self.config.color)
-        candidates = shape.analyse(mask, self.config.shape)
+        candidates = shape.analyse(mask, self.config.shape, self.config.object_model)
         best = candidates[0] if candidates and candidates[0].accepted else None
         return FrameResult(best=best, candidates=candidates, mask=mask, hsv=hsv)

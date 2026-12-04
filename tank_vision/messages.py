@@ -39,6 +39,8 @@ def detection_message(*, frame_id: str, stamp_ns: int, clock_id: str, data_origi
         msg["quality_evidence"] = {"area_px": detection.area, "aspect": detection.aspect,
                                    "extent": detection.extent, "solidity": detection.solidity,
                                    "touches_edge": detection.touches_edge,
+                                   "taper": detection.taper,
+                                   "distance_m_uncalibrated_unless_fx_measured": detection.distance_m,
                                    "score_meaning": "heuristic shape score, uncalibrated"}
     if track is not None and track.track_id is not None:
         msg["track"] = {"id": track.track_id, "status": track.status, "hits": track.hits,
