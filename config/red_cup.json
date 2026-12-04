@@ -1,11 +1,11 @@
 {
   "comment": "PROPOSED defaults, not hardware-verified. Tune with scripts/diagnose.py on saved Pi frames and log changes in docs/EXPERIMENTS.md. Targeting gains are untuned; follow outputs are normalised requests, not motor commands.",
   "color": {
-    "hue_center": 179,
-    "hue_tolerance": 10,
-    "sat_min": 100,
+    "hue_center": 177,
+    "hue_tolerance": 4,
+    "sat_min": 180,
     "sat_max": 255,
-    "val_min": 50,
+    "val_min": 60,
     "val_max": 255,
     "open_kernel": 3,
     "close_kernel": 9
@@ -13,7 +13,7 @@
   "shape": {
     "min_area_fraction": 0.002,
     "max_area_fraction": 0.6,
-    "min_aspect": 0.8,
+    "min_aspect": 0.55,
     "max_aspect": 4.0,
     "expected_aspect": 1.6,
     "min_extent": 0.5,

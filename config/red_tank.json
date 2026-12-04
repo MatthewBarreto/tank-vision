@@ -1,11 +1,11 @@
 {
   "comment": "PROPOSED profile for the red opponent tank. Untested: no red tank exists yet. A tank seen from the side/front is wider than tall, so the aspect gates differ from the cup. Re-tune hue/sat/val on the real tank paint under arena lighting.",
   "color": {
-    "hue_center": 179,
-    "hue_tolerance": 10,
-    "sat_min": 100,
+    "hue_center": 177,
+    "hue_tolerance": 4,
+    "sat_min": 180,
     "sat_max": 255,
-    "val_min": 50,
+    "val_min": 60,
     "val_max": 255,
     "open_kernel": 3,
     "close_kernel": 9

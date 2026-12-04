@@ -10,6 +10,7 @@ def px(h, s, v):
 
 
 @pytest.mark.parametrize("center,tol,expected", [
+    (177, 4, [(173, 179), (0, 1)]),
     (179, 10, [(169, 179), (0, 9)]),
     (0, 10, [(0, 10), (170, 179)]),
     (60, 10, [(50, 70)]),
@@ -19,11 +20,12 @@ def test_hue_bands_wrap(center, tol, expected):
 
 
 @pytest.mark.parametrize("h,s,v", [
-    (178, 255, 170),  # reported cup sample
-    (179, 255, 169),  # reported cup sample
+    (178, 255, 170),  # reported cup sample (first)
+    (179, 255, 169),  # reported cup sample (first)
+    (176, 253, 137),  # Pi run sample, 2026-12-04
     (177, 240, 80),   # same cup, shadowed side (legacy mask2 dropped V < 120)
-    (2, 230, 150),    # red that wrapped past 179 to low hue
-    (178, 150, 200),  # less saturated edge (legacy mask2 dropped S < 180)
+    (1, 230, 150),    # red that wrapped just past 179
+    (178, 190, 200),  # slightly desaturated edge
     (178, 255, 235),  # bright part (legacy mask2 dropped V > 220)
 ])
 def test_cup_red_variants_are_in_mask(h, s, v):
@@ -33,6 +35,10 @@ def test_cup_red_variants_are_in_mask(h, s, v):
 @pytest.mark.parametrize("h,s,v,why", [
     (15, 200, 200, "orange (legacy mask1 accepted H<=20)"),
     (12, 90, 160, "skin / wood tone"),
+    (8, 120, 200, "light skin, reported leaking on the Pi"),
+    (5, 160, 110, "brown door, reported leaking on the Pi"),
+    (3, 170, 90, "dark reddish-brown wood"),
+    (175, 140, 180, "desaturated red/pink fabric"),
     (178, 40, 200, "pink-white, low saturation"),
     (178, 255, 30, "near black"),
     (120, 255, 200, "blue"),
@@ -60,6 +66,19 @@ def test_sample_patch_circular_hue_mean():
     s = color.sample_patch(hsv, 2, 2, radius=2)
     assert s["h"] in (179, 0)
     assert s["s"] == 255 and s["v"] == 170
+
+
+def test_suggest_range_from_clicks():
+    samples = [{"h": 176, "s": 255, "v": 137, "s_range": (253, 255), "v_range": (136, 139)},
+               {"h": 179, "s": 255, "v": 170, "s_range": (255, 255), "v_range": (169, 170)},
+               {"h": 1, "s": 240, "v": 90, "s_range": (235, 245), "v_range": (88, 92)}]
+    r = color.suggest_range(samples)
+    assert r["hue_center"] in (178, 179)
+    assert r["hue_tolerance"] <= 8
+    assert r["sat_min"] == 195 and r["val_min"] == 38
+    cfg = ColorConfig(**r)
+    for s in samples:
+        assert color.threshold(px(s["h"], s["s"], s["v"]), cfg)[0, 0] == 255
 
 
 def test_close_fills_logo_hole_but_open_removes_speckle():

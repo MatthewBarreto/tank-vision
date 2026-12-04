@@ -55,3 +55,10 @@ def test_ranking_puts_accepted_cup_first():
 def test_edge_flag():
     m = mask_with([(0, 200), (60, 200), (60, 330), (0, 330)])
     assert shape.analyse(m, ShapeConfig())[0].touches_edge
+
+
+def test_pi_run_cup_blob_now_accepted():
+    """2026-12-04 Pi run: steady ~57x38 cup region (extent ~0.74) was rejected too_wide."""
+    m = mask_with([(340, 185), (397, 185), (392, 223), (345, 223)])
+    r = shape.analyse(m, ShapeConfig())[0]
+    assert 0.6 < r.aspect < 0.75 and r.accepted, r.summary()

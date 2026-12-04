@@ -5,7 +5,8 @@
     python3 scripts/run_live.py --headless --seconds 30 --jsonl out.jsonl
     python3 scripts/run_live.py --images saved/      # replay saved frames, no camera
 
-Keys (window mode): Q quit, S save raw frame + masks to --save-dir, click = HSV patch sample.
+Keys (window mode): Q quit, S save raw frame + masks to --save-dir, R reset samples.
+Click the target = HSV patch sample plus a suggested color range from all clicks so far.
 Targeting: a crosshair is drawn at the reticle; the follow request (turn/forward, -1..1)
 is printed and logged but NOT sent to any motor. A HIT is printed when the confirmed
 target stays under the crosshair for hit_dwell_frames frames.
@@ -65,11 +66,15 @@ def main():
         source, origin = PicameraSource(a.width, a.height, rotate180=a.rotate180), "live"
     clock_id = f"{origin}-{uuid.uuid4().hex[:8]}"
     save_dir = Path(a.save_dir)
-    state = {"hsv": None}
+    state = {"hsv": None, "samples": []}
 
     def on_click(event, x, y, flags, param):
         if event == cv2.EVENT_LBUTTONDOWN and state["hsv"] is not None:
-            print("SAMPLE", color.sample_patch(state["hsv"], x, y), flush=True)
+            sample = color.sample_patch(state["hsv"], x, y)
+            state["samples"].append(sample)
+            print("SAMPLE", sample, flush=True)
+            print(f"SUGGESTED color range from {len(state['samples'])} target clicks "
+                  f"(click only the target; R resets): {color.suggest_range(state['samples'])}", flush=True)
 
     if not a.headless:
         cv2.namedWindow(WINDOW)
@@ -117,6 +122,9 @@ def main():
                     key = cv2.waitKey(1) & 0xFF
                     if key == ord("q"):
                         break
+                    if key == ord("r"):
+                        state["samples"].clear()
+                        print("SAMPLES CLEARED", flush=True)
                     if key == ord("s"):
                         save_dir.mkdir(parents=True, exist_ok=True)
                         stem = save_dir / f"frame-{int(time.time())}-{frames:05d}"

@@ -76,3 +76,24 @@ def sample_patch(hsv: np.ndarray, x: int, y: int, radius: int = 2) -> dict:
             "s_range": (int(flat[:, 1].min()), int(flat[:, 1].max())),
             "v_range": (int(flat[:, 2].min()), int(flat[:, 2].max())),
             "pixels": int(flat.shape[0])}
+
+
+def suggest_range(samples: list[dict], hue_margin: int = 3, sat_margin: int = 40,
+                  val_margin: int = 50) -> dict:
+    """Suggest ColorConfig values from clicked patch samples of the TARGET only.
+
+    Hue: circular mean of the samples, tolerance = largest deviation + margin.
+    Sat/val: floors set below the lowest sampled value by a margin, because the
+    shadowed side and edges of the object read lower than the lit face.
+    Sample several spots (lit side, shadow side, near the edges) before trusting it.
+    """
+    if not samples:
+        raise ValueError("need at least one sample")
+    angles = np.array([s["h"] for s in samples], np.float64) * (2 * np.pi / 180)
+    mean = np.arctan2(np.sin(angles).mean(), np.cos(angles).mean())
+    center = int(round((mean * 180 / (2 * np.pi)) % 180)) % 180
+    dev = max(min(abs(s["h"] - center), 180 - abs(s["h"] - center)) for s in samples)
+    s_low = min(s.get("s_range", (s["s"],))[0] for s in samples)
+    v_low = min(s.get("v_range", (s["v"],))[0] for s in samples)
+    return {"hue_center": center, "hue_tolerance": int(min(89, dev + hue_margin)),
+            "sat_min": int(max(0, s_low - sat_margin)), "val_min": int(max(0, v_low - val_margin))}

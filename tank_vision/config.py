@@ -16,11 +16,14 @@ from pathlib import Path
 class ColorConfig:
     # OpenCV 8-bit hue runs 0..179 and red straddles the wrap point.
     # A band is described by its centre and half-width; color.py splits it.
-    hue_center: int = 179
-    hue_tolerance: int = 10
-    sat_min: int = 100
+    # Narrowed after the first Pi run (2026-12-04): the cup sampled H 176-179,
+    # S 253-255, V 136-170, while skin, brown doors and wood leaked in at
+    # H 0-9 with S 100-180. Window = H 173-179 plus 0-1, S >= 180, V >= 60.
+    hue_center: int = 177
+    hue_tolerance: int = 4
+    sat_min: int = 180
     sat_max: int = 255
-    val_min: int = 50
+    val_min: int = 60
     val_max: int = 255
     open_kernel: int = 3   # removes isolated speckle first
     close_kernel: int = 9  # then bridges logo / highlight gaps inside the cup
@@ -44,8 +47,10 @@ class ShapeConfig:
     min_area_fraction: float = 0.002   # 614 px at 640x480
     max_area_fraction: float = 0.60
     # Aspect = bounding-box height / width. A 16 oz cup body is roughly 1.4-1.8
-    # upright; the range is wide to allow perspective and partial occlusion.
-    min_aspect: float = 0.8
+    # upright, but only part of a printed holiday cup may be solid red.
+    # Lowered from 0.8: on the Pi the cup's red region measured ~58x38 px
+    # (h/w 0.65-0.75) for many seconds and was rejected as too_wide.
+    min_aspect: float = 0.55
     max_aspect: float = 4.0
     expected_aspect: float = 1.6
     min_extent: float = 0.50    # area / bbox area; a tapered cup is ~0.75-0.9

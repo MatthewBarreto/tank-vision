@@ -11,17 +11,20 @@ TANK = VisionConfig.load("config/red_tank.json")
 SIZE = (640, 480)
 
 
-def tank_frame(cx):
+def tank_frame(cx, half_len=90):
     """Red box hull (wider than tall) with dark tracks, centred at cx."""
     hsv = syn.blank()
-    cv2.rectangle(hsv, (cx - 90, 200), (cx + 90, 290), (178, 230, 160), -1)   # hull
+    cv2.rectangle(hsv, (cx - half_len, 200), (cx + half_len, 290), (178, 230, 160), -1)   # hull
     cv2.rectangle(hsv, (cx - 40, 170), (cx + 40, 200), (178, 230, 140), -1)   # turret
     cv2.rectangle(hsv, (cx - 100, 290), (cx + 100, 315), (0, 0, 40), -1)     # tracks (dark)
     return syn.to_bgr(hsv)
 
 
 def test_tank_profile_accepts_tank_cup_profile_rejects_it():
-    frame = tank_frame(320)
+    # Side view (h/w ~0.4). Note: since min_aspect was lowered to 0.55 for the
+    # real cup, a front-on tank (h/w ~0.65) passes the cup profile too. Shape
+    # alone can no longer separate "cup" from "tank" in that range.
+    frame = tank_frame(320, half_len=150)
     assert CupDetector(TANK).detect(frame).found
     r = CupDetector(VisionConfig()).detect(frame)
     assert not r.found and "too_wide" in r.candidates[0].reasons
