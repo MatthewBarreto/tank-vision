@@ -45,3 +45,26 @@ def detection_message(*, frame_id: str, stamp_ns: int, clock_id: str, data_origi
                         "misses": track.misses,
                         "box": None if track.box is None else [float(v) for v in track.box]}
     return msg
+
+
+def follow_message(*, frame_id: str, stamp_ns: int, clock_id: str, data_origin: str, command) -> dict:
+    """Normalised follow request. A ROS 2 node would map turn/forward onto
+    geometry_msgs/Twist (angular.z = -turn * max_rate, linear.x = forward * max_speed)
+    only after the controls owner sets real limits and a stop/timeout policy."""
+    return {"schema": "tank-vision/follow-request-0.1",
+            "header": {"frame_id": frame_id, "stamp_ns": int(stamp_ns), "clock_id": clock_id},
+            "data_origin": data_origin, "mode": command.mode,
+            "turn": round(command.turn, 4), "forward": round(command.forward, 4),
+            "aim_error": None if command.aim_x is None else {"x": command.aim_x, "y": command.aim_y},
+            "range_error_height_fraction": command.range_error,
+            "units": "normalised -1..1 requests; not motor commands"}
+
+
+def hit_message(*, frame_id: str, stamp_ns: int, clock_id: str, data_origin: str, event) -> dict:
+    """Hit-scan event for the game owner to score. Carries the evidence, not damage."""
+    return {"schema": "tank-vision/hitscan-0.1",
+            "header": {"frame_id": frame_id, "stamp_ns": int(stamp_ns), "clock_id": clock_id},
+            "data_origin": data_origin, "target_class": "red_target",
+            "track_id": event.track_id, "aim_error": {"x": event.aim_x, "y": event.aim_y},
+            "dwell_frames": event.dwell_frames, "box": list(event.box),
+            "method": "crosshair inside confirmed track box (2D, no range or armor geometry)"}

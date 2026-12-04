@@ -1,9 +1,46 @@
 {
-  "comment": "PROPOSED defaults, not hardware-verified. Tune with scripts/diagnose.py on saved Pi frames and log changes in docs/EXPERIMENTS.md.",
-  "color": {"hue_center": 179, "hue_tolerance": 10, "sat_min": 100, "sat_max": 255,
-            "val_min": 50, "val_max": 255, "open_kernel": 3, "close_kernel": 9},
-  "shape": {"min_area_fraction": 0.002, "max_area_fraction": 0.6, "min_aspect": 0.8,
-            "max_aspect": 4.0, "expected_aspect": 1.6, "min_extent": 0.5,
-            "min_solidity": 0.8, "expected_extent": 0.82, "min_score": 0.35},
-  "tracker": {"confirm_hits": 3, "max_misses": 5, "min_iou": 0.2, "smoothing": 0.5}
+  "comment": "PROPOSED defaults, not hardware-verified. Tune with scripts/diagnose.py on saved Pi frames and log changes in docs/EXPERIMENTS.md. Targeting gains are untuned; follow outputs are normalised requests, not motor commands.",
+  "color": {
+    "hue_center": 179,
+    "hue_tolerance": 10,
+    "sat_min": 100,
+    "sat_max": 255,
+    "val_min": 50,
+    "val_max": 255,
+    "open_kernel": 3,
+    "close_kernel": 9
+  },
+  "shape": {
+    "min_area_fraction": 0.002,
+    "max_area_fraction": 0.6,
+    "min_aspect": 0.8,
+    "max_aspect": 4.0,
+    "expected_aspect": 1.6,
+    "min_extent": 0.5,
+    "min_solidity": 0.8,
+    "expected_extent": 0.82,
+    "min_score": 0.35
+  },
+  "tracker": {
+    "confirm_hits": 3,
+    "max_misses": 5,
+    "min_iou": 0.2,
+    "smoothing": 0.5
+  },
+  "targeting": {
+    "reticle_x": 0.5,
+    "reticle_y": 0.5,
+    "hit_margin": 0.15,
+    "hit_dwell_frames": 3,
+    "hit_cooldown_s": 1.0,
+    "kp_turn": 1.2,
+    "turn_deadband": 0.05,
+    "max_turn": 0.6,
+    "follow_height_fraction": 0.35,
+    "range_deadband": 0.04,
+    "kp_forward": 0.8,
+    "max_forward": 0.5,
+    "max_reverse": 0.3,
+    "turn_first_threshold": 0.4
+  }
 }

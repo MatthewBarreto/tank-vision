@@ -6,6 +6,9 @@
     python3 scripts/run_live.py --images saved/      # replay saved frames, no camera
 
 Keys (window mode): Q quit, S save raw frame + masks to --save-dir, click = HSV patch sample.
+Targeting: a crosshair is drawn at the reticle; the follow request (turn/forward, -1..1)
+is printed and logged but NOT sent to any motor. A HIT is printed when the confirmed
+target stays under the crosshair for hit_dwell_frames frames.
 Logging is rate-limited: state changes are printed immediately, otherwise once a second,
 and each "no cup" line says WHICH rule rejected each red region.
 """
@@ -23,6 +26,7 @@ from tank_vision import color, messages, overlay  # noqa: E402
 from tank_vision.config import VisionConfig  # noqa: E402
 from tank_vision.detector import CupDetector  # noqa: E402
 from tank_vision.sources import ImageFolderSource, PicameraSource, VideoSource  # noqa: E402
+from tank_vision.targeting import FollowController, HitScan, on_target, reticle_px  # noqa: E402
 from tank_vision.tracker import Tracker  # noqa: E402
 
 WINDOW, MASK_WINDOW = "TANK VISION", "RED MASK"
@@ -51,6 +55,8 @@ def main():
 
     cfg = VisionConfig.load(a.config) if a.config else VisionConfig()
     detector, tracker = CupDetector(cfg), Tracker(cfg.tracker)
+    follow, hitscan = FollowController(cfg.targeting), HitScan(cfg.targeting)
+    hits, last_hit_at = 0, -1e9
     if a.images:
         source, origin = _NullCtx(ImageFolderSource(a.images)), "recorded"
     elif a.video:
@@ -81,20 +87,32 @@ def main():
                 state["hsv"] = result.hsv
                 best = result.best
                 track = tracker.update(None if best is None else (best.x, best.y, best.w, best.h))
-                if log:
-                    msg = messages.detection_message(
-                        frame_id=f"{clock_id}-{frames:06d}", stamp_ns=stamp, clock_id=clock_id,
-                        data_origin=origin, image_size=(frame.shape[1], frame.shape[0]),
-                        detection=best, track=track)
-                    log.write(json.dumps(msg) + "\n")
+                size = (frame.shape[1], frame.shape[0])
                 now = time.monotonic()
+                command = follow.update(track, size)
+                hit = hitscan.update(track, size, now)
+                fid = f"{clock_id}-{frames:06d}"
+                if hit is not None:
+                    hits, last_hit_at = hits + 1, now
+                    print(f"HIT #{hits} track={hit.track_id} aim=({hit.aim_x:+.2f},{hit.aim_y:+.2f})", flush=True)
+                if log:
+                    common = dict(frame_id=fid, stamp_ns=stamp, clock_id=clock_id, data_origin=origin)
+                    log.write(json.dumps(messages.detection_message(
+                        **common, image_size=size, detection=best, track=track)) + "\n")
+                    log.write(json.dumps(messages.follow_message(**common, command=command)) + "\n")
+                    if hit is not None:
+                        log.write(json.dumps(messages.hit_message(**common, event=hit)) + "\n")
                 if track.status != last_status or now - last_print >= 1.0:
                     fps = frames / max(now - started, 1e-3)
                     print(f"[{now - started:6.1f}s {fps:4.1f}fps] track={track.status:<9} "
-                          f"{result.explain()}", flush=True)
+                          f"turn={command.turn:+.2f} fwd={command.forward:+.2f} {result.explain()}", flush=True)
                     last_print, last_status = now, track.status
                 if not a.headless:
-                    cv2.imshow(WINDOW, overlay.draw(frame, result, track))
+                    view = overlay.draw(frame, result, track)
+                    locked = track.status == "confirmed" and on_target(track.box, size, cfg.targeting)
+                    overlay.draw_targeting(view, reticle_px(size, cfg.targeting), command,
+                                           hit_flash=now - last_hit_at < 0.3, on_target=locked)
+                    cv2.imshow(WINDOW, view)
                     cv2.imshow(MASK_WINDOW, result.mask)
                     key = cv2.waitKey(1) & 0xFF
                     if key == ord("q"):
@@ -114,7 +132,7 @@ def main():
             log.close()
         if not a.headless:
             cv2.destroyAllWindows()
-        print(f"TANK VISION STOPPED after {frames} frames", flush=True)
+        print(f"TANK VISION STOPPED after {frames} frames, {hits} hits", flush=True)
 
 
 if __name__ == "__main__":

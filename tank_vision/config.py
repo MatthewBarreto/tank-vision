@@ -63,22 +63,57 @@ class TrackerConfig:
 
 
 @dataclass(frozen=True)
+class TargetingConfig:
+    # Crosshair position as a fraction of the frame. 0.5/0.5 = image centre.
+    # If the gun is offset from the camera, set this to where the gun points
+    # at the expected engagement range (measure it; do not guess).
+    reticle_x: float = 0.5
+    reticle_y: float = 0.5
+    # Hit scan
+    hit_margin: float = 0.15       # shrink the box this much per side before testing the crosshair
+    hit_dwell_frames: int = 3      # consecutive on-target confirmed frames before a hit
+    hit_cooldown_s: float = 1.0    # minimum time between hits
+    # Follow controller (normalised outputs, -1..1). Gains are untuned guesses.
+    kp_turn: float = 1.2
+    turn_deadband: float = 0.05
+    max_turn: float = 0.6
+    follow_height_fraction: float = 0.35   # target box height / frame height at the desired distance
+    range_deadband: float = 0.04
+    kp_forward: float = 0.8
+    max_forward: float = 0.5
+    max_reverse: float = 0.3
+    turn_first_threshold: float = 0.4      # |aim_x| above this: turn in place, no forward
+
+    def __post_init__(self):
+        if not (0 <= self.reticle_x <= 1 and 0 <= self.reticle_y <= 1):
+            raise ValueError("reticle_x/y are fractions 0..1")
+        if not 0 <= self.hit_margin < 0.5:
+            raise ValueError("hit_margin must be 0..0.5")
+        if self.hit_dwell_frames < 1 or self.hit_cooldown_s < 0:
+            raise ValueError("hit_dwell_frames >= 1 and hit_cooldown_s >= 0")
+        if not 0 < self.follow_height_fraction <= 1:
+            raise ValueError("follow_height_fraction must be 0..1")
+
+
+@dataclass(frozen=True)
 class VisionConfig:
     color: ColorConfig = field(default_factory=ColorConfig)
     shape: ShapeConfig = field(default_factory=ShapeConfig)
     tracker: TrackerConfig = field(default_factory=TrackerConfig)
+    targeting: TargetingConfig = field(default_factory=TargetingConfig)
 
     @classmethod
     def from_dict(cls, data: dict) -> "VisionConfig":
         parts = {}
-        for f, typ in (("color", ColorConfig), ("shape", ShapeConfig), ("tracker", TrackerConfig)):
+        for f, typ in (("color", ColorConfig), ("shape", ShapeConfig), ("tracker", TrackerConfig),
+                         ("targeting", TargetingConfig)):
             section = data.get(f, {})
             known = {x.name for x in fields(typ)}
             unknown = set(section) - known
             if unknown:
                 raise ValueError(f"unknown {f} keys: {sorted(unknown)}")
             parts[f] = typ(**section)
-        unknown_sections = set(data) - {"color", "shape", "tracker", "comment"}
+        unknown_sections = set(data) - {"color", "shape", "tracker", "targeting", "comment"}
         if unknown_sections:
             raise ValueError(f"unknown config sections: {sorted(unknown_sections)}")
         return cls(**parts)

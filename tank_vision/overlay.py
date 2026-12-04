@@ -30,3 +30,19 @@ def draw(frame: np.ndarray, result: FrameResult, track: TrackState | None = None
         cv2.putText(out, f"CUP #{track.track_id} {track.status}", (x, max(20, y - 10)),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.6, color, 2)
     return out
+
+
+def draw_targeting(out: np.ndarray, reticle: tuple[float, float], command=None, hit_flash: bool = False,
+                   on_target: bool = False) -> np.ndarray:
+    """Crosshair, follow request and HIT banner, drawn in place on an overlay frame."""
+    rx, ry = int(round(reticle[0])), int(round(reticle[1]))
+    c = RED if hit_flash else (GREEN if on_target else (255, 255, 255))
+    cv2.line(out, (rx - 15, ry), (rx + 15, ry), c, 2)
+    cv2.line(out, (rx, ry - 15), (rx, ry + 15), c, 2)
+    cv2.circle(out, (rx, ry), 6, c, 1)
+    if command is not None:
+        cv2.putText(out, f"{command.mode} turn={command.turn:+.2f} fwd={command.forward:+.2f}",
+                    (10, out.shape[0] - 12), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)
+    if hit_flash:
+        cv2.putText(out, "HIT", (rx + 20, ry - 20), cv2.FONT_HERSHEY_SIMPLEX, 1.0, RED, 3)
+    return out

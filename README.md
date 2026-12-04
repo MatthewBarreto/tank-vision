@@ -1,7 +1,9 @@
 # Tank vision: red cup detection
 
 Raspberry Pi 4 + Pi camera (OV5647) vision for the two-tank project: find a red
-cup, draw a bounding box, track it, and emit messages shaped for a future ROS 2 node.
+target (a red Starbucks cup now, the red opponent tank later), draw a bounding box,
+track it, compute aim and follow requests, register hit-scan hits, and emit
+messages shaped for a future ROS 2 node.
 
 Status as of 2026-12-04: **software tests pass on a laptop with synthetic
 images only. Nothing in this repository has been verified on the Pi camera yet.**
@@ -17,6 +19,7 @@ See [docs/REVIEW.md](docs/REVIEW.md) for the engineering review and
 | `tank_vision/shape.py` | Contour metrics and cup-shape rules, with rejection reasons |
 | `tank_vision/detector.py` | Colour + shape into a ranked result per frame |
 | `tank_vision/tracker.py` | Single-target tracker: tentative, confirmed, coasting |
+| `tank_vision/targeting.py` | Aim error, follow requests (turn/forward), hit scan |
 | `tank_vision/messages.py` | JSON messages mirroring `vision_msgs/Detection2D` |
 | `tank_vision/sources.py` | Picamera2, saved-image and video frame sources |
 | `scripts/run_live.py` | Live camera or replay loop with windows, logging, frame saving |
@@ -44,6 +47,23 @@ python3 scripts/run_live.py --headless --seconds 30 --jsonl run.jsonl
 
 In the window: click the cup to print a 5x5 HSV patch sample, press **S** to save
 the raw frame (PNG) and mask into `captures/`, **Q** to quit.
+
+## Targeting and hit scan
+
+`run_live.py` draws a crosshair at the reticle (`targeting.reticle_x/y`, default
+image centre). Each frame it computes a **follow request**: `turn` steers the
+target toward the crosshair, `forward` keeps the target's box at
+`follow_height_fraction` of the frame height. Values are normalised -1..1 and are
+printed and logged only; **nothing is sent to motors**. Wiring them to the drive
+belongs to the controls path with its own limits and stop behaviour.
+
+A **hit** registers when a *confirmed* (not tentative, not coasting) target stays
+under the crosshair for `hit_dwell_frames` frames, then `hit_cooldown_s` blocks
+the next one. It prints `HIT #n` and logs a `tank-vision/hitscan-0.1` message.
+
+Profiles: `config/red_cup.json` (upright cup, taller than wide) and
+`config/red_tank.json` (tank, wider than tall). Use `--config config/red_tank.json`
+for the tank. Both are untuned starting points.
 
 ## Tune offline from saved frames
 

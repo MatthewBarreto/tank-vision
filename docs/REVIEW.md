@@ -24,8 +24,8 @@ with synthetic images passed", never "works on the robot".
 - Red cup detection: mostly prints `NO CUP SHAPE` (Section 3).
 
 ### Proposed (this repository, software-tested only)
-- Modular detector, tracker, ROS-shaped messages, diagnosis tool, 44 pytest
-  tests, CI. All of it needs hardware runs before it counts as working.
+- Modular detector, tracker, targeting/follow, hit scan, ROS-shaped messages,
+  diagnosis tool, 59 pytest tests, CI. All of it needs hardware runs before it counts as working.
 
 ## 2. Current architecture
 
@@ -188,7 +188,42 @@ package would be a thin node:
 Check your target ROS 2 distribution and Pi OS combination before building: ROS 2
 binaries target Ubuntu, so on a Pi this usually means Ubuntu Server or a container.
 
-## 9. Repository practices
+## 9. Addendum: targeting and hit scan (added later on 2026-12-04)
+
+Matt's end goal: track and follow a red opponent tank and register a hit scan
+when it is seen. The cup is the stand-in target. Added in `tank_vision/targeting.py`,
+software-tested only:
+
+- **Aim error**: target centre minus crosshair, normalised to about +-1.
+- **Follow controller**: proportional turn toward the target; forward/back to hold
+  the target's box height at a set fraction of the frame (an uncalibrated range
+  proxy). It turns in place when badly off-axis, holds still while the track is
+  coasting (stale data), and stops when there is no confirmed track. Outputs are
+  requests, not motor commands.
+- **Hit scan**: crosshair inside the confirmed track's box (shrunk by a margin)
+  for N consecutive frames, then a cooldown. Tentative and coasting tracks can
+  never score, so a one-frame false detection cannot produce a hit.
+
+Engineering notes:
+1. **The cup and the tank need different shape rules.** A tank seen from the side
+   is wider than tall, so the cup profile rejects it as `too_wide`. Hence the
+   separate `config/red_tank.json`. Re-tune both on real frames.
+2. **Colour alone is a weak identity for a game hit.** Anything red in the arena
+   (clothing, cones, the other team's gear) can be tracked and "hit". Before
+   hits count in a match, consider an ArUco marker on the target tank. The team's
+   `tankfight/vision.py` already detects markers and estimates pose, which would
+   also give real range and armor-face angle for Herver's scoring.
+3. **Reticle vs gun alignment.** The crosshair defaults to image centre. If the
+   gun or barrel is offset from the camera, measure where it actually points at
+   engagement range and set `reticle_x/y`.
+4. **Loop latency matters for following.** At ~10-30 fps on a Pi 4 the controller
+   gains need tuning on the robot, starting low, with the tank lifted or on a
+   tether. The tank's motors are covered by the team's electrical hold; follow
+   output should not be connected to motors until Andrew clears that.
+5. **Scoring belongs to the game module.** The hit event carries evidence
+   (track id, aim error, dwell, box) so Herver's resolver can decide damage.
+
+## 10. Repository practices
 
 - Commit small slices: one behaviour change plus its test per commit.
 - Keep thresholds in `config/red_cup.json`, never edited inline.
