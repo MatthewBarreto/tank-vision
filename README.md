@@ -74,9 +74,11 @@ width and height must imply the same distance, and that distance must be
 plausible (0.15-4 m). Hits come only from confirmed tracks, and tracks only
 confirm from detections that pass this check.
 
-1. Measure the cup's solid red region (height and width, metres).
+1. Measure the whole cup with the lid on: height including the lid, and the lid
+   rim diameter (metres). The detector grows the red box upward over the white
+   lid, and a red blob with no white lid above it is rejected (`require_lid`).
 2. Save frames at tape-measured distances, then run
-   `python3 scripts/calibrate_focal.py --red-height-m H --red-width-m W --shot frame.png 0.50 ...`
+   `python3 scripts/calibrate_focal.py --red-height-m CUP_H --red-width-m LID_D --shot frame.png 0.50 ...`
 3. Paste the printed `object_model` block into `config/red_cup.json`.
 
 Until then `object_model.enabled` is false.

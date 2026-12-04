@@ -45,6 +45,10 @@
   },
   "object_model": {
     "enabled": false,
+    "mode": "whole_cup",
+    "require_lid": true,
+    "lid_max_sat": 70,
+    "lid_min_val": 120,
     "red_height_m": 0.0,
     "red_width_m": 0.0,
     "fx_px": 0.0,

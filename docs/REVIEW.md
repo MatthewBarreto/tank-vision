@@ -238,6 +238,13 @@ Limits: a red object with the same proportions at a plausible distance still
 passes (for example a red can turned sideways). The size check removes most
 clutter; uniqueness still needs a marker or a learned detector (Section 6).
 
+Update: Matt chose whole-cup dimensions (with lid). Default mode is now
+`whole_cup`: the red box is grown over a white lid above it, but only rows where
+the strips beside the box are NOT white, so the box cannot grow into a white wall.
+A lid is required by default, which is itself a strong cup cue. Limitation: in
+front of a plain white wall the lid is invisible to this test and the cup is
+rejected unless `require_lid` is turned off.
+
 ## 11. Repository practices
 
 - Commit small slices: one behaviour change plus its test per commit.

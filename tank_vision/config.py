@@ -75,6 +75,15 @@ class ObjectModelConfig:
     the resolution used for detection.
     """
     enabled: bool = False
+    # "whole_cup": red_height_m/red_width_m are the WHOLE cup with lid (height,
+    # widest diameter). The detector grows the red box upward over the white
+    # lid (and down over a non-red base) before the size check, and with
+    # require_lid=True a red blob with no white lid above it is rejected.
+    # "red_region": the dimensions are the solid red area only.
+    mode: str = "whole_cup"
+    require_lid: bool = True
+    lid_max_sat: int = 70          # lid pixels: low saturation ...
+    lid_min_val: int = 120         # ... and bright
     red_height_m: float = 0.0
     red_width_m: float = 0.0
     fx_px: float = 0.0
@@ -90,6 +99,8 @@ class ObjectModelConfig:
             for name in ("red_height_m", "red_width_m", "fx_px"):
                 if getattr(self, name) <= 0:
                     raise ValueError(f"object_model.{name} must be measured (> 0) when enabled")
+        if self.mode not in ("whole_cup", "red_region"):
+            raise ValueError("object_model.mode must be whole_cup or red_region")
         if not 0 < self.min_distance_m < self.max_distance_m:
             raise ValueError("need 0 < min_distance_m < max_distance_m")
         if self.size_tolerance <= 0:
