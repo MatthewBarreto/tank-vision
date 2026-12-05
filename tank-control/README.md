@@ -18,6 +18,8 @@ phone joystick ─────────────────────�
                                   DRV8833 → left / right TT motors
 ```
 
+**First time? Follow [FIRST_RUN.md](FIRST_RUN.md) step by step.**
+
 **Status: nothing here has run on the real hardware yet.** What is verified:
 the logic tests (`tank-control/tests`), the Pico firmware run on a PC with a
 fake `machine` module (commands, ramp, `TIMEOUT` stop, brake, bad-line `ERR`),
@@ -39,7 +41,8 @@ vision → autonomy → wheel commands on synthetic frames, and
 | `raspberry_pi/serial_bridge.py` | Sends commands to the Pico, reads replies |
 | `raspberry_pi/autonomy.py` | SEARCH → TRACK → HOLD behaviour from vision |
 | `raspberry_pi/mode_manager.py` | Who drives: phone, autonomy, or nobody |
-| `raspberry_pi/phone_server.py` + `web/controller.html` | Phone controller web page |
+| `raspberry_pi/phone_server.py` + `web/` | Phone controller app (served by the Pi) |
+| `raspberry_pi/settings_store.py` | Saves settings changed in the app |
 | `raspberry_pi/vision_worker.py` | Runs `tank_vision` on a background thread |
 | `run_tank.py` | Starts everything on the Pi |
 | `systemd/tank.service` | Optional: start on boot |
@@ -101,20 +104,48 @@ python3 tank-control/run_tank.py                          # Pico + camera, start
 python3 tank-control/run_tank.py --mode auto              # drive itself, no phone needed
 ```
 
-Phone: put the phone and the Pi on the same Wi-Fi (or join the Pi to the
-phone's hotspot), find the Pi's address with `hostname -I`, and open
-`http://<that-address>:8080`. Run with `--key 1234` and open
-`http://<address>:8080/?key=1234` so nobody else on the network can drive it.
+## Phone controller app
 
-- **MANUAL**: drag the joystick; let go and it stops. If the phone stops sending for 0.5 s, the tank stops.
+`run_tank.py` serves the controller from the Pi, so there is nothing to install
+from an app store. Put the phone and the Pi on the same Wi-Fi (or join the Pi
+to the phone's hotspot), find the Pi's address with `hostname -I`, and open
+`http://<that-address>:8080` in the phone's browser. To get an app icon:
+Android Chrome menu ⋮ → "Add to Home screen"; iPhone Safari share button →
+"Add to Home Screen". Run with `--key 1234` and open
+`http://<address>:8080/?key=1234` once so nobody else on the network can drive it
+(the phone remembers the key).
+
+Mode buttons along the top (STOP is always one tap away):
+
+- **DRIVE**: drag the joystick; let go and it stops. If the phone stops sending for 0.5 s, the tank stops.
+  A laptop browser can use W A S D or the arrow keys, and space for STOP.
 - **AUTO**: the tank searches for the red target (turning in place in short
   bursts toward where it last saw it), follows it at the vision controller's
-  capped speed, and holds still when it briefly loses it. Hit-scan hits show on the status line.
-- **STOP**: always stops, and stays stopped until you tap MANUAL or AUTO.
-- `--require-phone` makes AUTO stop if the phone page is closed (dead-man switch).
+  capped speed, and holds still when it briefly loses it.
+- **TEST**: drive each track on its own from two sliders, or use the timed
+  buttons (forward, back, spin left, spin right for 1 s). Use it with the tank
+  lifted to check that each track turns the right way.
+- **STOP**: always stops, and stays stopped until you pick another mode.
+
+Tabs:
+
+- **Drive**: joystick, speed slider, and a preview that draws a little tank
+  moving the way the motors are being told to move. It is not the real
+  position, so you can try the controls with no robot (`--dry-run`).
+- **Track test**: the TEST sliders and timed moves.
+- **Settings**: top speed cap, turning sensitivity, left/right track power
+  (fixes drifting), joystick dead zone, flip left track, flip right track, and
+  swap sides. Everything is a percentage of full power, so no wheel or track
+  size is needed. Changes apply at once and are saved to
+  `tank-control/settings.json` on the Pi (not in git, so each tank keeps its own).
+
+Try it with no robot at all: `python3 tank-control/run_tank.py --dry-run --no-camera`,
+then open `http://<pi-address>:8080` (or `http://localhost:8080` on the Pi itself).
+
+`--require-phone` makes AUTO stop if the phone page is closed (dead-man switch).
 
 To start on boot, see `systemd/tank.service`. Trims and autonomy timings can be
-set with `--settings` (copy and edit `settings.example.json`).
+set in the app, or in `tank-control/settings.json` (see `settings.example.json`).
 
 Limits to know: there is no distance or bump sensor in the hardware list, so
 AUTO cannot see walls. It only turns in place while searching and only drives

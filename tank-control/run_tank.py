@@ -7,6 +7,9 @@
     python3 tank-control/run_tank.py --key 4821         # phone must open http://<pi>:8080/?key=4821
     python3 tank-control/run_tank.py --require-phone    # AUTO stops if the phone page goes away
 
+Settings changed in the phone app (speed cap, turning, trims, flipping a track)
+are saved to tank-control/settings.json and loaded on the next start.
+
 Phone: open http://<pi-address>:8080 (find the address with `hostname -I`).
 Ctrl-C stops the motors and exits.
 """
@@ -26,8 +29,10 @@ from raspberry_pi.differential_drive import DifferentialDrive, DriveConfig  # no
 from raspberry_pi.mode_manager import ModeManager, MODES, STOP  # noqa: E402
 from raspberry_pi.phone_server import make_server, serve_in_background  # noqa: E402
 from raspberry_pi.serial_bridge import DryRunBridge, SerialBridge  # noqa: E402
+from raspberry_pi.settings_store import SettingsStore  # noqa: E402
 
 CONTROL_HZ = 20
+DEFAULT_SETTINGS = HERE / "settings.json"
 
 
 def log(msg):
@@ -36,7 +41,7 @@ def log(msg):
 
 def load_settings(path):
     """Optional JSON: {"drive": {...DriveConfig}, "autonomy": {...AutonomyConfig}}."""
-    if not path:
+    if not path or not Path(path).exists():
         return DriveConfig(), AutonomyConfig()
     data = json.loads(Path(path).read_text())
     return DriveConfig(**data.get("drive", {})), AutonomyConfig(**data.get("autonomy", {}))
@@ -53,7 +58,9 @@ def main():
     p.add_argument("--no-camera", action="store_true")
     p.add_argument("--vision-config", help="tank_vision JSON config, e.g. config/red_cup.json")
     p.add_argument("--rotate180", action="store_true")
-    p.add_argument("--settings", help="tank-control JSON settings (drive trims, autonomy)")
+    p.add_argument("--settings", default=str(DEFAULT_SETTINGS),
+                   help="tank-control JSON settings, loaded at start and saved from the phone app "
+                        "(default tank-control/settings.json)")
     a = p.parse_args()
     # systemd and `kill` send SIGTERM: treat it like Ctrl-C so the motors stop.
     signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
@@ -78,7 +85,8 @@ def main():
                 "auto_state": state["auto"], "vision": v,
                 "pico": "dry-run" if a.dry_run else ("ok" if state["pico_ok"] else "no reply")}
 
-    server = make_server(modes, status, port=a.http_port, key=a.key)
+    store = SettingsStore(drive, a.settings, log=log)
+    server = make_server(modes, status, port=a.http_port, key=a.key, settings=store)
     serve_in_background(server)
     log(f"PHONE CONTROLLER on http://<this-pi>:{a.http_port}/" + (f"?key={a.key}" if a.key else ""))
     log(f"START mode={modes.mode}")
@@ -97,7 +105,10 @@ def main():
                 if d.source != "auto":
                     autonomy.reset()      # start fresh (search toward last side) when AUTO resumes
                     astate = "off"
-                left, right = drive.command(d.forward, d.turn, d.speed_scale)
+                if d.wheels is not None:
+                    left, right = drive.raw_command(*d.wheels, d.speed_scale)
+                else:
+                    left, right = drive.command(d.forward, d.turn, d.speed_scale)
                 bridge.send_motors(left, right)   # every tick, zeros too: keeps the Pico watchdog fed
                 state.update(motors=(left, right), reason=d.reason, auto=astate)
 
