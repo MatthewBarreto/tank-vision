@@ -1,0 +1,17 @@
+{
+  "drive": {
+    "max_speed": 0.8,
+    "turn_scale": 0.7,
+    "left_trim": 1.0,
+    "right_trim": 1.0,
+    "deadband": 0.03
+  },
+  "autonomy": {
+    "vision_stale_s": 0.5,
+    "lost_grace_s": 1.0,
+    "search_turn": 0.45,
+    "search_burst_s": 0.35,
+    "search_pause_s": 0.45,
+    "search_flip_after": 12
+  }
+}

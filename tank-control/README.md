@@ -1,0 +1,128 @@
+# tank-control
+
+Drive code for the two-tank project. The Raspberry Pi decides where to go
+(autonomy or a phone joystick), and a Raspberry Pi Pico turns that into PWM for
+a DRV8833 driving two TT motors.
+
+```
+Phone browser ──Wi-Fi──┐
+                       ▼
+Pi camera → tank_vision → autonomy ─┐
+                                    ├─ mode manager (MANUAL / AUTO / STOP)
+phone joystick ─────────────────────┘        │
+                                   differential drive (mix, trims, limits)
+                                             │  USB serial, "M <left> <right>" at 20 Hz
+                                             ▼
+                              Pico (MicroPython): timeout, ramp, PWM
+                                             │
+                                  DRV8833 → left / right TT motors
+```
+
+**Status: nothing here has run on the real hardware yet.** What is verified:
+the logic tests (`tank-control/tests`), the Pico firmware run on a PC with a
+fake `machine` module (commands, ramp, `TIMEOUT` stop, brake, bad-line `ERR`),
+vision → autonomy → wheel commands on synthetic frames, and
+`run_tank.py --dry-run` driven over the phone API. Pins, PWM frequency,
+`MIN_DUTY`, motor directions and all gains are proposed defaults to check on the bench.
+
+## Layout
+
+| Path | What it does |
+|---|---|
+| `pico/main.py` | Pico entry point: reads serial commands, ramps, stops on timeout |
+| `pico/motor_driver.py` | DRV8833 PWM/direction (truth table below) |
+| `pico/safety.py` | Command watchdog and slew (ramp) limiter |
+| `pico/protocol.py` | Serial line protocol, shared by Pi and Pico |
+| `pico/turret.py` | Optional FS90 pan/tilt servos (off by default) |
+| `pico/config.py` | **Pins, inversion, min duty, timeouts: edit this** |
+| `raspberry_pi/differential_drive.py` | forward/turn (or ROS Twist) → left/right |
+| `raspberry_pi/serial_bridge.py` | Sends commands to the Pico, reads replies |
+| `raspberry_pi/autonomy.py` | SEARCH → TRACK → HOLD behaviour from vision |
+| `raspberry_pi/mode_manager.py` | Who drives: phone, autonomy, or nobody |
+| `raspberry_pi/phone_server.py` + `web/controller.html` | Phone controller web page |
+| `raspberry_pi/vision_worker.py` | Runs `tank_vision` on a background thread |
+| `run_tank.py` | Starts everything on the Pi |
+| `systemd/tank.service` | Optional: start on boot |
+| `tests/` | Logic tests (no hardware needed) |
+
+## Wiring (per tank, proposed)
+
+| Pico | DRV8833 | Notes |
+|---|---|---|
+| GP2 | AIN1 | left motor |
+| GP3 | AIN2 | left motor |
+| GP4 | BIN1 | right motor |
+| GP5 | BIN2 | right motor |
+| GP6 | nSLEEP / SLP | HIGH = enabled (set `SLEEP_PIN = None` if your board ties it high) |
+| GND | GND | **common ground with the motor battery** |
+| GP14 / GP15 | — | pan / tilt servo signal (optional) |
+
+AOUT1/AOUT2 → left TT motor, BOUT1/BOUT2 → right TT motor, VM → motor battery.
+The DRV8833 VM range is 2.7–10.8 V and TT motors are usually rated 3–6 V, so
+lower `MAX_DUTY` if the battery is higher. Do not power motors or servos from
+the Pico's 3V3 pin or the Pi's 5 V pin; give servos their own 5 V supply that
+shares ground. The Pico is powered by the Pi over the same USB cable that carries commands.
+
+| IN1 | IN2 | Motor |
+|---|---|---|
+| PWM | LOW | forward |
+| LOW | PWM | reverse |
+| LOW | LOW | coast (stop) |
+| HIGH | HIGH | brake |
+
+## Pico setup
+
+1. Flash MicroPython for the Pico (hold BOOTSEL, plug in, drop the `.uf2` on the drive).
+2. Copy the firmware:
+   ```
+   pip install mpremote
+   cd tank-control/pico
+   mpremote cp config.py protocol.py safety.py motor_driver.py turret.py main.py :
+   mpremote reset
+   ```
+3. Bench test with the tank **lifted off the table**. From the Pi:
+   `python3 -m serial.tools.miniterm /dev/ttyACM0 115200`, then type
+   `M 400 400` (both tracks forward for half a second, then the timeout stops them), `P`, `S`.
+   If a track spins backwards, flip `LEFT_INVERT` / `RIGHT_INVERT` in `config.py`.
+   Raise `MIN_DUTY` until `M 1 1` just moves the tank on the floor.
+   (`mpremote` alone opens the REPL; Ctrl-C stops `main.py`, Ctrl-D restarts it.)
+
+Serial protocol, one line each: `M <left> <right>` (−1000..1000), `S` stop,
+`B` brake, `T <pan> <tilt>` (degrees), `P` ping → `PONG <l> <r> <timeouts>`.
+The Pico stops the motors by itself if no command arrives for 500 ms.
+
+## Pi setup and running
+
+```
+sudo apt install python3-serial
+cd ~/tank-vision && git pull
+python3 tank-control/run_tank.py --dry-run --no-camera   # try it with no Pico
+python3 tank-control/run_tank.py                          # Pico + camera, starts in STOP
+python3 tank-control/run_tank.py --mode auto              # drive itself, no phone needed
+```
+
+Phone: put the phone and the Pi on the same Wi-Fi (or join the Pi to the
+phone's hotspot), find the Pi's address with `hostname -I`, and open
+`http://<that-address>:8080`. Run with `--key 1234` and open
+`http://<address>:8080/?key=1234` so nobody else on the network can drive it.
+
+- **MANUAL**: drag the joystick; let go and it stops. If the phone stops sending for 0.5 s, the tank stops.
+- **AUTO**: the tank searches for the red target (turning in place in short
+  bursts toward where it last saw it), follows it at the vision controller's
+  capped speed, and holds still when it briefly loses it. Hit-scan hits show on the status line.
+- **STOP**: always stops, and stays stopped until you tap MANUAL or AUTO.
+- `--require-phone` makes AUTO stop if the phone page is closed (dead-man switch).
+
+To start on boot, see `systemd/tank.service`. Trims and autonomy timings can be
+set with `--settings` (copy and edit `settings.example.json`).
+
+Limits to know: there is no distance or bump sensor in the hardware list, so
+AUTO cannot see walls. It only turns in place while searching and only drives
+toward a confirmed target.
+
+## ROS 2 later
+
+`differential_drive.twist_to_wheels()` takes `geometry_msgs/Twist` values
+(`linear.x`, `angular.z`, ROS sign convention). A ROS 2 node can subscribe to
+`/cmd_vel`, call it, and pass the result to `SerialBridge.send_motors()`; the
+Pico firmware does not change.

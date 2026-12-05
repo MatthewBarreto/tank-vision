@@ -1,0 +1,19 @@
+# Start the tank on boot. Edit User/paths/flags, then:
+#   sudo cp tank-control/systemd/tank.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now tank
+#   journalctl -u tank -f        # live log
+[Unit]
+Description=Tank drive (autonomy + phone controller)
+After=network-online.target
+
+[Service]
+User=mattb
+WorkingDirectory=/home/mattb/tank-vision
+# Starts in STOP; pick MANUAL or AUTO from the phone. Use --mode auto to drive with no phone.
+ExecStart=/usr/bin/python3 tank-control/run_tank.py --vision-config config/red_cup.json
+# Switch to config/red_tank.json once the opponent tank exists.
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
