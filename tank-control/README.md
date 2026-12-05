@@ -18,6 +18,8 @@ phone joystick ─────────────────────�
                                   DRV8833 → left / right TT motors
 ```
 
+**First time? Follow [FIRST_RUN.md](FIRST_RUN.md) step by step.**
+
 **Status: nothing here has run on the real hardware yet.** What is verified:
 the logic tests (`tank-control/tests`), the Pico firmware run on a PC with a
 fake `machine` module (commands, ramp, `TIMEOUT` stop, brake, bad-line `ERR`),
