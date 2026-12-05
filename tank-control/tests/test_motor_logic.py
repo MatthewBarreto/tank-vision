@@ -12,9 +12,10 @@ from pico.safety import CommandWatchdog, SlewLimiter
 from pico.turret import angle_to_duty_u16
 from raspberry_pi.autonomy import HOLD, SEARCH, TRACK, WAIT, Autonomy, AutonomyConfig
 from raspberry_pi.differential_drive import DifferentialDrive, DriveConfig, mix, twist_to_wheels
-from raspberry_pi.mode_manager import AUTO, MANUAL, STOP, ModeManager
+from raspberry_pi.mode_manager import AUTO, MANUAL, STOP, TEST, ModeManager
 from raspberry_pi.phone_server import make_server, serve_in_background
 from raspberry_pi.serial_bridge import DryRunBridge
+from raspberry_pi.settings_store import SettingsStore
 
 
 # ---------- DRV8833 truth table ----------
@@ -246,3 +247,81 @@ def test_dry_run_bridge_records():
     b.send_motors(100, -100)
     b.stop()
     assert list(b.sent) == [(100, -100), (0, 0)]
+
+
+# ---------- test mode, live settings ----------
+
+def test_raw_command_skips_mixing_but_keeps_caps():
+    d = DifferentialDrive(DriveConfig(max_speed=0.5))
+    assert d.raw_command(1, -0.5) == (500, -250)
+    assert d.raw_command(1, 1, speed_scale=0.5) == (250, 250)
+
+
+def test_invert_and_swap_fix_wiring_without_reflashing():
+    base = DriveConfig(max_speed=1, turn_scale=1)
+    assert DifferentialDrive(base.updated({"left_invert": True})).command(1, 0) == (-1000, 1000)
+    assert DifferentialDrive(base.updated({"right_invert": True})).raw_command(0.5, 0.5) == (500, -500)
+    assert DifferentialDrive(base.updated({"swap_sides": True})).raw_command(1, 0.2) == (200, 1000)
+
+
+def test_settings_validation():
+    c = DriveConfig()
+    with pytest.raises(ValueError):
+        c.updated({"cmd_max": 5})
+    with pytest.raises(ValueError):
+        c.updated({"max_speed": 3})
+    with pytest.raises(ValueError):
+        c.updated({"left_invert": "yes"})
+    with pytest.raises(ValueError):
+        c.updated({"max_speed": True})
+
+
+def test_test_mode_uses_sliders_and_times_out():
+    m = ModeManager(start_mode=TEST, manual_timeout_s=0.5)
+    assert m.decide(0, 0, 0, "").wheels == (0, 0)
+    m.raw(0.4, -0.3, now=1)
+    d = m.decide(1.2, 0.9, 0.9, "auto ignored")
+    assert d.wheels == (0.4, -0.3) and d.source == TEST
+    assert m.decide(1.6, 0, 0, "").wheels == (0, 0)
+    m.set_mode(MANUAL, now=2)
+    assert m.decide(2.1, 0, 0, "").wheels is None
+
+
+def test_settings_store_saves_and_keeps_autonomy(tmp_path):
+    path = tmp_path / "settings.json"
+    path.write_text(json.dumps({"autonomy": {"search_turn": 0.3}}))
+    drive = DifferentialDrive()
+    store = SettingsStore(drive, path, log=lambda *_: None)
+    out = store.set({"max_speed": 0.4, "right_invert": True})
+    assert out["max_speed"] == 0.4 and drive.cfg.right_invert
+    saved = json.loads(path.read_text())
+    assert saved["autonomy"] == {"search_turn": 0.3}
+    assert DriveConfig(**saved["drive"]) == drive.cfg
+    with pytest.raises(ValueError):
+        store.set({"max_speed": 9})
+    assert drive.cfg.max_speed == 0.4            # bad change leaves the old settings
+
+
+def test_phone_server_test_mode_settings_and_app_files(tmp_path):
+    modes = ModeManager(start_mode=STOP)
+    drive = DifferentialDrive()
+    store = SettingsStore(drive, tmp_path / "s.json", log=lambda *_: None)
+    server = make_server(modes, lambda: {"mode": modes.mode}, host="127.0.0.1", port=0,
+                         clock=lambda: 10.0, settings=store)
+    serve_in_background(server)
+    port = server.server_address[1]
+    try:
+        assert b"Tank" in _call(port, "/manifest.webmanifest")[1]
+        assert b"<svg" in _call(port, "/icon.svg")[1]
+        _call(port, "/api/mode", {"mode": "test"})
+        _call(port, "/api/raw", {"left": 0.5, "right": -0.5, "speed": 1})
+        assert modes.decide(10.1, 0, 0, "").wheels == (0.5, -0.5)
+        _, body = _call(port, "/api/settings", {"left_invert": True})
+        assert json.loads(body)["left_invert"] is True and drive.cfg.left_invert
+        assert json.loads(_call(port, "/api/settings")[1])["left_invert"] is True
+        with pytest.raises(urllib.error.HTTPError) as e:
+            _call(port, "/api/settings", {"bogus": 1})
+        assert e.value.code == 400
+    finally:
+        server.shutdown()
+        server.server_close()
