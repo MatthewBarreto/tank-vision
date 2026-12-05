@@ -9,5 +9,5 @@ dependencies = ["numpy", "opencv-python-headless"]
 dev = ["pytest"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "tank_vision"]
+testpaths = ["tests", "tank_vision", "tank-control/tests"]
 addopts = "--doctest-modules -q"

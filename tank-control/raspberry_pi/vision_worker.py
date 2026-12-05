@@ -1,0 +1,83 @@
+"""Runs the tank_vision pipeline on a background thread and keeps the latest
+follow request for the control loop. Hit-scan events are counted and logged.
+
+Imported only when the camera is used, so the drive code and tests do not need
+OpenCV or Picamera2.
+"""
+from __future__ import annotations
+
+import threading
+import time
+
+
+class VisionWorker:
+    def __init__(self, config_path: str | None = None, width: int = 640, height: int = 480,
+                 rotate180: bool = False, log=print, source=None):
+        self.config_path = config_path
+        self.size = (width, height)
+        self.rotate180 = rotate180
+        self.log = log
+        self._source = source          # optional replay source (tests / bench)
+        self._lock = threading.Lock()
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+        self.follow = None
+        self.follow_t: float | None = None
+        self.track_status = "off"
+        self.hits = 0
+        self.fps = 0.0
+        self.error: str | None = None
+
+    def start(self):
+        self._thread = threading.Thread(target=self._run, name="vision", daemon=True)
+        self._thread.start()
+        return self
+
+    def stop(self):
+        self._stop.set()
+        if self._thread:
+            self._thread.join(timeout=3)
+
+    def latest(self, now: float):
+        with self._lock:
+            age = None if self.follow_t is None else now - self.follow_t
+            return self.follow, age
+
+    def _run(self):
+        try:
+            from tank_vision.config import VisionConfig
+            from tank_vision.detector import CupDetector
+            from tank_vision.sources import PicameraSource
+            from tank_vision.targeting import FollowController, HitScan
+            from tank_vision.tracker import Tracker
+
+            cfg = VisionConfig.load(self.config_path) if self.config_path else VisionConfig()
+            detector, tracker = CupDetector(cfg), Tracker(cfg.tracker)
+            follow, hitscan = FollowController(cfg.targeting), HitScan(cfg.targeting)
+            source = self._source or PicameraSource(*self.size, rotate180=self.rotate180)
+            started, frames = time.monotonic(), 0
+            with source as it:
+                for frame, _stamp, _meta in it:
+                    if self._stop.is_set():
+                        break
+                    frames += 1
+                    best = detector.detect(frame).best
+                    track = tracker.update(None if best is None else (best.x, best.y, best.w, best.h))
+                    size = (frame.shape[1], frame.shape[0])
+                    now = time.monotonic()
+                    cmd = follow.update(track, size)
+                    hit = hitscan.update(track, size, now)
+                    with self._lock:
+                        self.follow, self.follow_t = cmd, now
+                        self.track_status = track.status
+                        self.fps = frames / max(now - started, 1e-3)
+                        if hit is not None:
+                            self.hits += 1
+                    if hit is not None:
+                        self.log(f"HIT #{self.hits} track={hit.track_id} aim=({hit.aim_x:+.2f},{hit.aim_y:+.2f})")
+        except Exception as e:  # camera missing, OpenCV missing, ...
+            self.error = f"{type(e).__name__}: {e}"
+            self.log(f"VISION STOPPED: {self.error}")
+        finally:
+            with self._lock:
+                self.track_status = "off"

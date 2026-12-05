@@ -28,6 +28,10 @@ See [docs/REVIEW.md](docs/REVIEW.md) for the engineering review and
 | `legacy/red_cup_v0.py` | The original script, unchanged, for comparison |
 | `tests/` | pytest suite with synthetic scenes |
 
+## Driving the tank
+
+Motor control, autonomy and the phone controller live in [`tank-control/`](tank-control/README.md).
+
 ## Laptop: run the tests
 
 ```sh

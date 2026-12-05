@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Tank controller</title>
+<style>
+  :root { --bg:#111418; --panel:#1c2128; --text:#e8eaed; --dim:#9aa0a6; --accent:#4c8dff; --auto:#2fbf71; --stop:#e5484d; }
+  * { box-sizing: border-box; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font:16px system-ui, sans-serif; overscroll-behavior:none; }
+  body { display:flex; flex-direction:column; padding:12px; gap:12px; }
+  .modes { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
+  .modes button { padding:16px 0; font-size:18px; font-weight:600; border:2px solid #333a44; border-radius:12px; background:var(--panel); color:var(--text); }
+  .modes button.on[data-mode=manual] { background:var(--accent); border-color:var(--accent); }
+  .modes button.on[data-mode=auto] { background:var(--auto); border-color:var(--auto); }
+  .modes button[data-mode=stop] { border-color:var(--stop); }
+  .modes button.on[data-mode=stop] { background:var(--stop); }
+  #status { background:var(--panel); border-radius:12px; padding:10px 12px; font-size:14px; line-height:1.5; }
+  #status b { color:var(--text); } #status span { color:var(--dim); }
+  #link.bad { color:var(--stop); }
+  #padwrap { flex:1; display:flex; align-items:center; justify-content:center; min-height:0; }
+  #pad { width:min(80vw, 46vh); height:min(80vw, 46vh); border-radius:50%; background:radial-gradient(circle, #232a33 0%, #1a1f26 70%); border:2px solid #333a44; position:relative; touch-action:none; }
+  #pad.disabled { opacity:.35; }
+  #knob { position:absolute; width:34%; height:34%; left:33%; top:33%; border-radius:50%; background:var(--accent); box-shadow:0 4px 16px #0008; }
+  .speed { display:flex; align-items:center; gap:12px; background:var(--panel); border-radius:12px; padding:10px 12px; }
+  .speed input { flex:1; }
+</style>
+</head>
+<body>
+  <div class="modes">
+    <button data-mode="manual">MANUAL</button>
+    <button data-mode="auto">AUTO</button>
+    <button data-mode="stop">STOP</button>
+  </div>
+  <div id="status"><span id="link">connecting…</span></div>
+  <div id="padwrap"><div id="pad"><div id="knob"></div></div></div>
+  <div class="speed"><span>Speed</span><input id="speed" type="range" min="10" max="100" value="60"><b id="speedv">60%</b></div>
+<script>
+const key = new URLSearchParams(location.search).get("key");
+const headers = {"Content-Type": "application/json"};
+if (key) headers["X-Tank-Key"] = key;
+let mode = "stop", stick = {forward: 0, turn: 0}, held = false, lastOk = 0;
+
+async function post(path, body) {
+  try {
+    const r = await fetch(path, {method: "POST", headers, body: JSON.stringify(body || {})});
+    if (r.ok) { lastOk = Date.now(); show(await r.json()); }
+  } catch (e) { /* shown as link lost */ }
+}
+async function poll() {
+  try {
+    const r = await fetch("/api/status", {headers});
+    if (r.ok) { lastOk = Date.now(); show(await r.json()); }
+  } catch (e) {}
+}
+function show(s) {
+  mode = s.mode;
+  document.querySelectorAll(".modes button").forEach(b => b.classList.toggle("on", b.dataset.mode === mode));
+  document.getElementById("pad").classList.toggle("disabled", mode !== "manual");
+  const ok = Date.now() - lastOk < 1500;
+  document.getElementById("status").innerHTML =
+    `<span id="link" class="${ok ? "" : "bad"}">${ok ? "connected" : "LINK LOST"}</span> · ` +
+    `<b>${s.mode.toUpperCase()}</b> ${s.reason}<br>` +
+    `<span>motors</span> <b>${s.motors[0]} / ${s.motors[1]}</b> · ` +
+    `<span>auto</span> <b>${s.auto_state}</b> · <span>target</span> <b>${s.vision.track}</b> · ` +
+    `<span>hits</span> <b>${s.vision.hits}</b> · <span>pico</span> <b>${s.pico}</b>`;
+}
+document.querySelectorAll(".modes button").forEach(b =>
+  b.addEventListener("click", () => { if (navigator.vibrate) navigator.vibrate(30); post("/api/mode", {mode: b.dataset.mode}); }));
+
+const speed = document.getElementById("speed");
+speed.addEventListener("input", () => document.getElementById("speedv").textContent = speed.value + "%");
+
+const pad = document.getElementById("pad"), knob = document.getElementById("knob");
+function setStick(e) {
+  const r = pad.getBoundingClientRect();
+  let x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1;
+  const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
+  stick = {forward: -y, turn: x};
+  knob.style.left = (33 + x * 33) + "%"; knob.style.top = (33 + y * 33) + "%";
+}
+function release() {
+  held = false; stick = {forward: 0, turn: 0};
+  knob.style.left = "33%"; knob.style.top = "33%";
+  post("/api/drive", {forward: 0, turn: 0, speed: speed.value / 100});
+}
+pad.addEventListener("pointerdown", e => { held = true; pad.setPointerCapture(e.pointerId); setStick(e); });
+pad.addEventListener("pointermove", e => { if (held) setStick(e); });
+pad.addEventListener("pointerup", release);
+pad.addEventListener("pointercancel", release);
+
+// Joystick at ~15 Hz while held; otherwise a heartbeat so AUTO can use a dead-man switch.
+setInterval(() => {
+  if (held && mode === "manual") post("/api/drive", {forward: stick.forward, turn: stick.turn, speed: speed.value / 100});
+}, 66);
+setInterval(() => { if (!held) post("/api/ping"); }, 500);
+setInterval(poll, 1000);
+// Leaving or hiding the page stops manual driving (the Pi also times out on its own).
+document.addEventListener("visibilitychange", () => { if (document.hidden) release(); });
+poll();
+</script>
+</body>
+</html>
