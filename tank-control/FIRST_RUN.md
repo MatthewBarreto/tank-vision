@@ -56,8 +56,19 @@ make it worse. Keep the tank **lifted off the table** until step 6.
     ```
     python3 tank-control/run_tank.py --vision-config config/red_cup.json
     ```
-    Put the red cup in view: the crosshair should turn red (LOCKED) when it is centred, and tapping the middle of the stick should hit. Then tap AUTO. It should turn toward the cup and drive to it; take the cup
-    away and it should hold still, then search by turning in place. STOP at any time.
+    Put the red cup in view: the crosshair should turn red (LOCKED) when it is centred, and tapping the middle of the stick should hit. Then tap AUTO. It should turn toward the cup, drive to it and fire (some shots may miss);
+    take the cup away and it should hold still, search by turning in place, then drive off to explore. STOP at any time.
+11. **Tune the AI for the arena** (keep a hand near STOP)
+    - **Wall sensing:** stop `run_tank.py`, then `python3 tank-control/check_floor.py --save /tmp/floor.jpg`.
+      Put the tank in open floor: L/C/R should be near 1.00. Move it toward a wall: C should drop below 0.30 about
+      15–20 cm before the wall. Open `/tmp/floor.jpg` over VNC: green should cover the floor and stop at walls.
+      Floor patterned or tape lines counted as walls → raise `--tol` (e.g. 25). Walls missed → lower it (e.g. 12).
+      `motion` should be below 1.5 with the tank still, and higher when you push it by hand.
+    - **Turn speed:** in DRIVE, at your usual speed slider, hold full right on the D-pad for 4 s and estimate the
+      degrees turned. `turn_rate_dps` = degrees ÷ 4 (e.g. 360° in 4 s → 90).
+    - Put what you found in `tank-control/settings.json`: `turn_rate_dps` under `"autonomy"`, and a changed
+      `--tol` / `--horizon` as `"obstacles": {"color_tol": 25, "horizon_frac": 0.45}`. Then try AUTO in the arena. Too timid near walls → lower
+      `block_free`; bumps into walls → raise it or lower `roam_speed`.
 
 If something stops working: the Pico stops the motors by itself 0.5 s after the Pi goes quiet,
 the terminal running `run_tank.py` shows what it is doing, and `P` in miniterm (with `run_tank.py`

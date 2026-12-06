@@ -50,3 +50,10 @@ def test_empty_scene_leads_to_search():
     now = time.monotonic()
     a.update(now, follow, age)
     assert a.update(now + 0.01, follow, age)[2] == SEARCH
+
+
+def test_worker_reports_free_space_and_motion():
+    w = run_worker([to_bgr(blank())] * 6)
+    env, age = w.latest_env(time.monotonic())
+    assert env is not None and age is not None
+    assert env.centre > 0.9                      # plain synthetic floor: nothing in the way
