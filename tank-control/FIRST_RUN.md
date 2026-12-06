@@ -16,7 +16,7 @@ make it worse. Keep the tank **lifted off the table** until step 6.
    python3 tank-control/run_tank.py --dry-run --no-camera --practice
    ```
    On the phone (same Wi-Fi), open `http://<pi-address>:8080`; `hostname -I` shows the address.
-   Press the D-pad and the stick: the track % should change. Press FIRE: the ENEMY bar drops (practice mode). Add the page to the home screen.
+   Press the D-pad and the stick: the track % should change. Turn the phone sideways. Tap the middle of the stick to fire: the ENEMY bar drops (practice mode). Add the page to the home screen.
 3. **Flash the Pico** (only USB to the Pi, nothing else connected)
    - Hold BOOTSEL, plug in, drag the MicroPython `.uf2` for the Pico onto the drive.
    - Copy the code:
@@ -56,7 +56,7 @@ make it worse. Keep the tank **lifted off the table** until step 6.
     ```
     python3 tank-control/run_tank.py --vision-config config/red_cup.json
     ```
-    Put the red cup in view: the crosshair should turn red (LOCKED) when it is centred, and FIRE should hit. Then tap AUTO. It should turn toward the cup and drive to it; take the cup
+    Put the red cup in view: the crosshair should turn red (LOCKED) when it is centred, and tapping the middle of the stick should hit. Then tap AUTO. It should turn toward the cup and drive to it; take the cup
     away and it should hold still, then search by turning in place. STOP at any time.
 
 If something stops working: the Pico stops the motors by itself 0.5 s after the Pi goes quiet,

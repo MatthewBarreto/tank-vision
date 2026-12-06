@@ -115,14 +115,14 @@ Android Chrome menu ⋮ → "Add to Home screen"; iPhone Safari share button →
 `http://<address>:8080/?key=1234` once so nobody else on the network can drive it
 (the phone remembers the key).
 
-The screen works like a game pad (turn the phone sideways for the best layout):
+The screen works like a game pad, Wentworth-themed (gold and black, leopard splash screen). It only works sideways; holding the phone upright shows "Turn your phone sideways". On Android the first tap also goes full screen and locks landscape.
 
-- **Health bars**: YOU (green) and ENEMY (red), 7 hits each (`--health` changes it).
+- **Health bars**: YOU and ENEMY, both red, 7 hits each (`--health` changes it).
 - **D-pad** (left): ▲ forward, ▼ back, ◀ ▶ spin in place; ▲ + ▶ is a gentle arc.
-- **Analog stick** (right): proportional driving, push further to go faster.
-- **FIRE**: hit scan. The shot hits only if the camera has a confirmed target
+- **Analog stick** (right): drag to drive, push further to go faster. **Tap the middle of the stick to FIRE**, like pressing a stick down on a game pad.
+- **FIRE** (stick centre): hit scan. The shot hits only if the camera has a confirmed target
   under the crosshair at that moment (the crosshair turns red and says LOCKED);
-  otherwise it is a miss. The ring around FIRE shows the 1 s reload (`--reload`).
+  otherwise it is a miss. The ring around the stick's centre shows the 1 s reload (`--reload`).
 - **AUTO-FIRE**: when on, the tank fires by itself whenever it is locked, so you
   just drive the crosshair onto the enemy. AUTO mode always auto-fires.
 - **DRIVE / AUTO / STOP**: touching the D-pad or stick takes over from AUTO.
@@ -134,6 +134,7 @@ The screen works like a game pad (turn the phone sideways for the best layout):
   Everything is a percentage of full power, so no wheel or track size is needed.
   Settings are saved to `tank-control/settings.json` on the Pi (not in git).
 - Laptop: W A S D or arrows drive, F or Enter fires, space = STOP.
+- **Logo**: the splash screen shows an original leopard drawing (`web/leopard.svg`). To use your own logo file instead, copy it to `tank-control/raspberry_pi/web/logo.png` on the Pi and restart.
 
 **Two tanks:** start each with `--peer http://<other-pi>:8080`. Each hit we
 land is sent to the other tank so its own YOU bar drops, and REMATCH resets both.

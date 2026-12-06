@@ -1,8 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="96" fill="#111418"/>
-  <rect x="96" y="150" width="64" height="232" rx="22" fill="#4c8dff"/>
-  <rect x="352" y="150" width="64" height="232" rx="22" fill="#4c8dff"/>
-  <rect x="170" y="190" width="172" height="160" rx="26" fill="#e8eaed"/>
-  <circle cx="256" cy="270" r="44" fill="#111418"/>
-  <rect x="242" y="96" width="28" height="150" rx="10" fill="#e8eaed"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Original stylised leopard head (not an official Wentworth mark). -->
+  <circle cx="100" cy="100" r="96" fill="#231F20" stroke="#FBBC09" stroke-width="6"/>
+  <path d="M46 62 L58 28 L82 50 Z" fill="#FBBC09"/>
+  <path d="M154 62 L142 28 L118 50 Z" fill="#FBBC09"/>
+  <path d="M54 56 L60 38 L74 50 Z" fill="#231F20"/>
+  <path d="M146 56 L140 38 L126 50 Z" fill="#231F20"/>
+  <path d="M100 40 C140 40 160 66 160 98 C160 132 136 162 100 168 C64 162 40 132 40 98 C40 66 60 40 100 40 Z" fill="#FBBC09"/>
+  <g fill="#231F20">
+    <circle cx="70" cy="70" r="5"/><circle cx="84" cy="58" r="4"/><circle cx="100" cy="54" r="5"/>
+    <circle cx="116" cy="58" r="4"/><circle cx="130" cy="70" r="5"/><circle cx="56" cy="98" r="4.5"/>
+    <circle cx="144" cy="98" r="4.5"/><circle cx="60" cy="122" r="4"/><circle cx="140" cy="122" r="4"/>
+    <circle cx="92" cy="74" r="3"/><circle cx="108" cy="74" r="3"/>
+  </g>
+  <path d="M66 92 Q78 82 90 94 Q78 100 66 92 Z" fill="#231F20"/>
+  <path d="M134 92 Q122 82 110 94 Q122 100 134 92 Z" fill="#231F20"/>
+  <circle cx="80" cy="93" r="3" fill="#FBBC09"/><circle cx="120" cy="93" r="3" fill="#FBBC09"/>
+  <path d="M100 100 L100 122" stroke="#231F20" stroke-width="4"/>
+  <path d="M88 112 L112 112 L100 126 Z" fill="#231F20"/>
+  <path d="M100 126 Q90 140 78 134 M100 126 Q110 140 122 134" stroke="#231F20" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <path d="M60 120 L30 114 M60 128 L32 132 M140 120 L170 114 M140 128 L168 132" stroke="#231F20" stroke-width="2.5" stroke-linecap="round"/>
 </svg>

@@ -35,6 +35,8 @@ STATIC = {  # path -> (file, content type). Only these files are served.
     "/index.html": ("controller.html", "text/html; charset=utf-8"),
     "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
     "/icon.svg": ("icon.svg", "image/svg+xml"),
+    "/leopard.svg": ("leopard.svg", "image/svg+xml"),
+    "/logo.png": ("logo.png", "image/png"),   # optional: drop your own logo file into web/
 }
 
 
@@ -43,7 +45,8 @@ def make_server(modes: ModeManager, status_fn, host: str = "0.0.0.0", port: int 
                 game=None, is_locked=lambda now: False) -> ThreadingHTTPServer:
     """settings: object with get() -> dict and set(dict) -> dict (SettingsStore), or None.
     game: raspberry_pi.game.Game or None. is_locked(now): vision has the target in the crosshair."""
-    files = {path: ((WEB / name).read_bytes(), ctype) for path, (name, ctype) in STATIC.items()}
+    files = {path: ((WEB / name).read_bytes(), ctype) for path, (name, ctype) in STATIC.items()
+             if (WEB / name).exists()}
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, fmt, *args):  # keep the terminal for drive logs

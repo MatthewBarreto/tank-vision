@@ -6,17 +6,19 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tank">
-<meta name="theme-color" content="#0a0d12">
+<meta name="theme-color" content="#121011">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.svg">
-<title>Tank controller</title>
+<title>Tank controller · Wentworth Tank Battle</title>
 <style>
-  :root { --bg:#0a0d12; --panel:#151a22; --panel2:#1d2430; --line:#2c3544; --text:#eef1f5; --dim:#8a94a6;
-          --blue:#3d7bff; --green:#2fd27a; --amber:#ffb020; --red:#ff4757; --hp:#2fd27a; --enemy:#ff4757; }
+  :root { /* Wentworth Leopards: gold #FBBC09, black #231F20, white. Health bars stay red. */
+          --bg:#121011; --panel:#231F20; --panel2:#2c2728; --line:#3d3637; --text:#ffffff; --dim:#b3a99a;
+          --gold:#FBBC09; --blue:#FBBC09; --green:#FBBC09; --amber:#FBBC09; --red:#ff4757; --hp:#ff4757; --enemy:#ff4757; }
   * { box-sizing:border-box; -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; -webkit-touch-callout:none; }
-  html, body { margin:0; height:100%; background:radial-gradient(ellipse at 50% 40%, #121826 0%, var(--bg) 70%); color:var(--text);
+  html, body { margin:0; height:100%; background:radial-gradient(ellipse at 50% 40%, #2a2416 0%, var(--bg) 70%); color:var(--text);
                font:600 14px system-ui, -apple-system, "Segoe UI", sans-serif; overscroll-behavior:none; overflow:hidden; touch-action:none; }
+  input[type=range] { accent-color:var(--gold); }
   button { font:inherit; color:var(--text); background:var(--panel2); border:2px solid var(--line); border-radius:12px; touch-action:none; }
   body { display:grid; height:100dvh; gap:8px;
          padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
@@ -30,8 +32,8 @@
   .hp .name b { color:var(--text); }
   .segs { display:flex; gap:3px; width:100%; max-width:260px; }
   .hp.enemy .segs { flex-direction:row-reverse; }
-  .seg { flex:1; height:14px; border-radius:3px; background:#232b38; transform:skewX(-14deg); transition:background .25s; }
-  .hp.you .seg.on { background:var(--hp); box-shadow:0 0 8px #2fd27a88; }
+  .seg { flex:1; height:14px; border-radius:3px; background:#3a3133; transform:skewX(-14deg); transition:background .25s; }
+  .hp.you .seg.on { background:var(--hp); box-shadow:0 0 8px #ff475788; }
   .hp.enemy .seg.on { background:var(--enemy); box-shadow:0 0 8px #ff475788; }
   .hp.low .seg.on { animation:blink .6s infinite alternate; }
   @keyframes blink { to { opacity:.35; } }
@@ -42,8 +44,8 @@
   /* ---------- modes ---------- */
   #modes { grid-area:modes; display:flex; gap:6px; justify-content:center; }
   #modes button { padding:7px 14px; border-radius:20px; font-size:13px; letter-spacing:.06em; }
-  #modes button.on[data-mode=manual] { background:var(--blue); border-color:var(--blue); }
-  #modes button.on[data-mode=auto] { background:var(--green); border-color:var(--green); color:#062; }
+  #modes button.on[data-mode=manual] { background:var(--gold); border-color:var(--gold); color:#231F20; }
+  #modes button.on[data-mode=auto] { background:#fff; border-color:#fff; color:#231F20; }
   #modes button[data-mode=stop] { border-color:var(--red); }
   #modes button.on[data-mode=stop] { background:var(--red); }
 
@@ -51,8 +53,8 @@
   #center { grid-area:center; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; min-height:0; position:relative; }
   #reticle { width:min(34vmin, 170px); aspect-ratio:1; position:relative; }
   #reticle svg { width:100%; height:100%; transition:transform .2s; }
-  #reticle .ring { stroke:#5b6678; }
-  #reticle.locked .ring { stroke:var(--red); }
+  #reticle .ring { stroke:var(--gold); opacity:.75; }
+  #reticle.locked .ring { stroke:var(--red); opacity:1; }
   #reticle.locked svg { transform:scale(.88); }
   #lockText { font-size:15px; letter-spacing:.2em; color:var(--dim); }
   #reticle.locked + #lockText { color:var(--red); }
@@ -68,38 +70,25 @@
   .right { justify-content:flex-end; }
   .dpad { --s:min(15vmin, 62px); width:calc(var(--s) * 3); height:calc(var(--s) * 3); display:grid;
           grid-template-columns:repeat(3, var(--s)); grid-template-rows:repeat(3, var(--s)); }
-  .dpad button { border-radius:10px; background:linear-gradient(#262e3b, #1a202a); font-size:22px; color:#c6cede; padding:0; border-color:#323c4c; }
-  .dpad button.on { background:var(--blue); color:#fff; }
+  .dpad button { border-radius:10px; background:linear-gradient(#2f292a, #1c1819); font-size:22px; color:var(--gold); padding:0; border-color:#4a4142; }
+  .dpad button.on { background:var(--gold); color:#231F20; }
   .dpad .u { grid-area:1/2; } .dpad .l { grid-area:2/1; } .dpad .r { grid-area:2/3; } .dpad .d { grid-area:3/2; }
-  .dpad .hub { grid-area:2/2; background:#1a202a; border-radius:4px; margin:4px; }
-  .stick { --s:min(36vmin, 170px); width:var(--s); height:var(--s); border-radius:50%; position:relative;
-           background:radial-gradient(circle, #1f2633 0%, #141922 72%); border:2px solid var(--line); box-shadow:inset 0 0 20px #0008; }
-  .stick .knob { position:absolute; width:44%; height:44%; left:28%; top:28%; border-radius:50%;
-                 background:radial-gradient(circle at 35% 30%, #4a5568, #232a36); border:2px solid #4a5568; box-shadow:0 6px 14px #000a; pointer-events:none; }
-  .stick.on .knob { border-color:var(--blue); }
+  .dpad .hub { grid-area:2/2; background:#1c1819; border-radius:4px; margin:4px; }
+  .stick { --s:min(44vmin, 200px); width:var(--s); height:var(--s); border-radius:50%; position:relative;
+           background:radial-gradient(circle, #2c2627 0%, #191516 72%); border:2px solid #4a4142; box-shadow:inset 0 0 20px #0008; }
+  /* The knob is the FIRE button: tap the middle of the stick to shoot, drag it to drive. */
+  .stick .knob { position:absolute; width:46%; height:46%; left:27%; top:27%; border-radius:50%; pointer-events:none;
+                 padding:5px; background:conic-gradient(var(--red) calc(var(--p, 1) * 360deg), #4a2a2e 0); box-shadow:0 6px 14px #000a; }
+  .stick .knob span { display:flex; align-items:center; justify-content:center; width:100%; height:100%; border-radius:50%;
+                      background:radial-gradient(circle at 40% 35%, #ff6b78, #c81e33); color:#fff; font-size:15px; letter-spacing:.1em; }
+  .stick.reload .knob span { filter:grayscale(.6) brightness(.7); }
+  .stick.pressed .knob span { transform:scale(.9); }
+  .stick .hintTxt { position:absolute; left:-20px; right:-20px; top:-18px; text-align:center; font-size:10px; color:var(--dim); letter-spacing:.08em; }
   .fireCol { display:flex; flex-direction:column; align-items:center; gap:8px; }
-  #fire { --s:min(22vmin, 96px); width:var(--s); height:var(--s); border-radius:50%; font-size:16px; letter-spacing:.1em; color:#fff; border:none; position:relative;
-          background:conic-gradient(var(--red) calc(var(--p, 1) * 360deg), #3a2228 0); padding:6px; }
-  #fire span { display:flex; align-items:center; justify-content:center; width:100%; height:100%; border-radius:50%;
-               background:radial-gradient(circle at 40% 35%, #ff6b78, #c81e33); box-shadow:0 6px 16px #0009; }
-  #fire.reload span { filter:grayscale(.7) brightness(.7); }
-  #fire:active span { transform:scale(.94); }
   .chip { padding:6px 10px; border-radius:16px; font-size:11px; letter-spacing:.08em; }
-  .chip.on { background:var(--amber); color:#221; border-color:var(--amber); }
+  .chip.on { background:var(--gold); color:#231F20; border-color:var(--gold); }
   .speedBox { display:flex; flex-direction:column; align-items:center; gap:2px; font-size:11px; color:var(--dim); }
   .speedBox input { width:min(26vw, 140px); }
-
-  /* ---------- portrait: shrink controls to fit one row ---------- */
-  @media (orientation: portrait) {
-    #pad { grid-template-columns:auto 1fr auto; }
-    .left { flex-direction:column; gap:8px; }
-    .dpad { --s:min(12.5vw, 62px); }
-    .stick { --s:min(32vw, 170px); }
-    #fire { --s:min(19vw, 96px); }
-    .right { gap:8px; }
-    .speedBox input { width:min(36vw, 140px); }
-    #info { padding:0 8px; }
-  }
 
   /* ---------- landscape: controls at the sides, like a game pad ---------- */
   @media (orientation: landscape) {
@@ -111,13 +100,31 @@
     .mid { display:none; }
   }
 
+  /* ---------- rotate prompt (landscape only) ---------- */
+  #rotate { position:fixed; inset:0; z-index:30; background:var(--bg); display:none; flex-direction:column;
+            align-items:center; justify-content:center; gap:18px; text-align:center; padding:24px; }
+  #rotate .phone { width:64px; height:108px; border:4px solid var(--gold); border-radius:12px; animation:turn 1.6s ease-in-out infinite; }
+  @keyframes turn { 0%,20% { transform:rotate(0); } 60%,100% { transform:rotate(-90deg); } }
+  #rotate b { font-size:20px; color:var(--gold); letter-spacing:.06em; }
+  @media (orientation: portrait) { #rotate { display:flex; } }
+
+  /* ---------- splash ---------- */
+  #splash { position:fixed; inset:0; z-index:40; background:radial-gradient(circle at 50% 45%, #2a2416 0%, #0c0b0b 75%);
+            display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; transition:opacity .5s; }
+  #splash.hide { opacity:0; pointer-events:none; }
+  #splash img { width:min(42vmin, 220px); height:min(42vmin, 220px); object-fit:contain; animation:pop .7s cubic-bezier(.2,1.4,.4,1) both; }
+  @keyframes pop { from { transform:scale(.6); opacity:0; } }
+  #splash .t1 { font-size:min(7vmin, 34px); letter-spacing:.3em; color:#fff; font-weight:800; }
+  #splash .t2 { font-size:min(4vmin, 18px); letter-spacing:.45em; color:var(--gold); }
+  #splash .t3 { font-size:12px; color:var(--dim); margin-top:10px; font-weight:500; }
+
   /* ---------- overlays ---------- */
   .overlay { position:fixed; inset:0; background:#05070bf2; display:none; flex-direction:column; z-index:10;
              padding:calc(12px + env(safe-area-inset-top)) 14px calc(12px + env(safe-area-inset-bottom)); gap:10px; overflow-y:auto; touch-action:pan-y; }
   .overlay.show { display:flex; }
   #over { align-items:center; justify-content:center; gap:16px; text-align:center; }
   #over h1 { margin:0; font-size:44px; letter-spacing:.12em; }
-  #over.win h1 { color:var(--green); } #over.lose h1 { color:var(--red); }
+  #over.win h1 { color:var(--gold); } #over.lose h1 { color:var(--red); }
   #over button { padding:14px 34px; font-size:18px; letter-spacing:.1em; border-color:var(--text); }
   .ohead { display:flex; justify-content:space-between; align-items:center; }
   .tabs { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
@@ -137,7 +144,7 @@
   .grid4 { display:grid; grid-template-columns:1fr 1fr; gap:6px; } .grid4 button { padding:11px 0; }
   .toggle { width:52px; height:30px; border-radius:15px; background:#0b0e12; border:2px solid var(--line); position:relative; flex:none; padding:0; }
   .toggle::after { content:""; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:var(--dim); transition:left .15s; }
-  .toggle.on { background:var(--blue); border-color:var(--blue); } .toggle.on::after { left:25px; background:#fff; }
+  .toggle.on { background:var(--gold); border-color:var(--gold); } .toggle.on::after { left:25px; background:#fff; }
   #motorline { font-size:12px; color:var(--dim); font-weight:500; }
 </style>
 </head>
@@ -180,15 +187,23 @@
     </div>
     <div class="mid"></div>
     <div class="right">
-      <div class="stick" id="stick"><div class="knob"></div></div>
       <div class="fireCol">
-        <button id="fire"><span>FIRE</span></button>
         <button class="chip" id="autofire">AUTO-FIRE</button>
       </div>
+      <div class="stick" id="stick"><div class="knob"><span>FIRE</span></div><div class="hintTxt">TAP = FIRE · DRAG = DRIVE</div></div>
     </div>
   </div>
 
   <div id="flash"></div>
+
+  <div id="rotate"><div class="phone"></div><b>TURN YOUR PHONE SIDEWAYS</b><div class="note">The controller only works in landscape, like a game pad.</div></div>
+
+  <div id="splash">
+    <img id="splashLogo" src="logo.png" alt="Wentworth Leopards" onerror="this.onerror=null; this.src='leopard.svg'">
+    <div class="t1">WENTWORTH</div>
+    <div class="t2">TANK BATTLE</div>
+    <div class="t3">tap to start</div>
+  </div>
 
   <div class="overlay" id="over">
     <h1 id="overTitle"></h1>
@@ -225,7 +240,7 @@
       <div class="row"><label>Swap sides</label><button class="toggle" data-flag="swap_sides"></button></div>
       <button id="defaults" style="padding:11px 0">Reset drive settings</button>
       <button id="resetGame" style="padding:11px 0">Restart match (full health)</button>
-      <div class="note">App icon: Android Chrome ⋮ → "Add to Home screen". iPhone Safari share → "Add to Home Screen". Turn the phone sideways for the game-pad layout.</div>
+      <div class="note">App icon: Android Chrome ⋮ → "Add to Home screen". iPhone Safari share → "Add to Home Screen". Your own logo: copy a logo.png into tank-control/raspberry_pi/web/ on the Pi and restart.</div>
     </div>
   </div>
 
@@ -277,7 +292,7 @@ function show(s) {
   $("motorline").textContent = `Motors now: left ${Math.round(s.motors[0] / 10)}%, right ${Math.round(s.motors[1] / 10)}%`;
   $("autofire").classList.toggle("on", g.auto_fire);
   const p = g.reload_s ? 1 - g.reload_left / g.reload_s : 1;
-  $("fire").style.setProperty("--p", p.toFixed(2)); $("fire").classList.toggle("reload", g.reload_left > 0);
+  knob.style.setProperty("--p", p.toFixed(2)); stickEl.classList.toggle("reload", g.reload_left > 0);
   // events (hits, damage, game over)
   for (const e of g.events) {
     if (e.id <= lastEvent) continue;
@@ -326,16 +341,39 @@ document.querySelectorAll(".dpad button").forEach(b => {
 });
 
 const stickEl = $("stick"), knob = stickEl.querySelector(".knob");
-function placeKnob(x, y) { knob.style.left = (28 + x * 28) + "%"; knob.style.top = (28 + y * 28) + "%"; }
+function placeKnob(x, y) { knob.style.left = (27 + x * 27) + "%"; knob.style.top = (27 + y * 27) + "%"; }
 function moveStick(e) {
   const r = stickEl.getBoundingClientRect();
   let x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1;
   const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
   stick = {forward: -y, turn: x}; placeKnob(x, y);
 }
-stickEl.addEventListener("pointerdown", async e => { stickEl.setPointerCapture(e.pointerId); await ensureDrive(); stickHeld = true; stickEl.classList.add("on"); moveStick(e); });
-stickEl.addEventListener("pointermove", e => { if (stickHeld) moveStick(e); });
-const releaseStick = () => { if (!stickHeld) return; stickHeld = false; stickEl.classList.remove("on"); stick = {forward: 0, turn: 0}; placeKnob(0, 0); sendNow(); };
+// Press = like pushing a real stick down. A quick tap in the middle (no drag) fires;
+// dragging drives. The tap is judged on release so a drag never fires by accident.
+let press = null;
+const TAP_MS = 350, TAP_MOVE = 0.18, CENTER = 0.35;
+stickEl.addEventListener("pointerdown", async e => {
+  stickEl.setPointerCapture(e.pointerId);
+  const r = stickEl.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1;
+  press = {t: performance.now(), x, y, center: Math.hypot(x, y) < CENTER, moved: 0};
+  stickEl.classList.add("pressed");
+  if (!press.center) { await ensureDrive(); stickHeld = true; stickEl.classList.add("on"); moveStick(e); }
+});
+stickEl.addEventListener("pointermove", async e => {
+  if (!press) return;
+  const r = stickEl.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1;
+  press.moved = Math.max(press.moved, Math.hypot(x - press.x, y - press.y));
+  if (!stickHeld && press.moved > TAP_MOVE) { await ensureDrive(); stickHeld = true; stickEl.classList.add("on"); }
+  if (stickHeld) moveStick(e);
+});
+const releaseStick = () => {
+  const p = press; press = null; stickEl.classList.remove("pressed");
+  if (p && p.center && p.moved <= TAP_MOVE && performance.now() - p.t < TAP_MS) fire();
+  if (!stickHeld) return;
+  stickHeld = false; stickEl.classList.remove("on"); stick = {forward: 0, turn: 0}; placeKnob(0, 0); sendNow();
+};
 stickEl.addEventListener("pointerup", releaseStick); stickEl.addEventListener("pointercancel", releaseStick);
 
 // ================= fire =================
@@ -346,7 +384,6 @@ async function fire() {
   show(r);
   if (r.shot === "reloading") toast("Reloading…");
 }
-$("fire").addEventListener("pointerdown", fire);
 $("autofire").addEventListener("pointerdown", async () => { vib(20); show(await api("game/autofire", {on: !(st && st.game.auto_fire)})); });
 $("rematch").addEventListener("click", async () => { show(await api("game/reset", {})); await setMode("manual"); });
 $("resetGame").addEventListener("click", async () => show(await api("game/reset", {})));
@@ -416,6 +453,19 @@ setInterval(() => {
 setInterval(() => { if (!driving() && !rawActive) api("ping", {}).then(show); }, 200);
 setInterval(() => $("link").classList.toggle("ok", Date.now() - lastOk < 1500), 500);
 document.addEventListener("visibilitychange", () => { if (document.hidden) { dirs.clear(); releaseStick(); rawActive = false; } });
+// splash: hide after 1.8 s or on tap; first tap also asks for fullscreen + landscape lock (Android)
+const splash = $("splash");
+function startApp() {
+  if (splash.classList.contains("hide")) return;
+  splash.classList.add("hide");
+}
+splash.addEventListener("pointerdown", startApp);
+document.addEventListener("pointerdown", () => {   // fullscreen needs a tap; ask once on the first one
+  if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+    document.documentElement.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape").catch(() => {})).catch(() => {});
+  }
+}, {once: true});
+setTimeout(() => splash.classList.add("hide"), 1800);
 api("status").then(show);
 </script>
 </body>
