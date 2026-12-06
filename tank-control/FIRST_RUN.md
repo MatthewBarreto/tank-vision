@@ -56,7 +56,7 @@ make it worse. Keep the tank **lifted off the table** until step 6.
     ```
     python3 tank-control/run_tank.py --vision-config config/red_cup.json
     ```
-    Put the red cup in view: the crosshair should turn red (LOCKED) when it is centred, and tapping the middle of the stick should hit. Then tap AUTO. It should turn toward the cup, drive to it and fire (some shots may miss);
+    Put the red cup in view: the crosshair should turn red (LOCKED) when it is centred, and tapping the middle of the stick should hit. Then turn AI ON. It should turn toward the cup, drive to it and fire (some shots may miss);
     take the cup away and it should hold still, search by turning in place, then drive off to explore. STOP at any time.
 11. **Tune the AI for the arena** (keep a hand near STOP)
     - **Wall sensing:** stop `run_tank.py`, then `python3 tank-control/check_floor.py --save /tmp/floor.jpg`.
