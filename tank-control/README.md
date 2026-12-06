@@ -18,6 +18,8 @@ phone joystick ─────────────────────�
                                   DRV8833 → left / right TT motors
 ```
 
+**First time? Follow [FIRST_RUN.md](FIRST_RUN.md) step by step.**
+
 **Status: nothing here has run on the real hardware yet.** What is verified:
 the logic tests (`tank-control/tests`), the Pico firmware run on a PC with a
 fake `machine` module (commands, ramp, `TIMEOUT` stop, brake, bad-line `ERR`),
@@ -39,7 +41,8 @@ vision → autonomy → wheel commands on synthetic frames, and
 | `raspberry_pi/serial_bridge.py` | Sends commands to the Pico, reads replies |
 | `raspberry_pi/autonomy.py` | SEARCH → TRACK → HOLD behaviour from vision |
 | `raspberry_pi/mode_manager.py` | Who drives: phone, autonomy, or nobody |
-| `raspberry_pi/phone_server.py` + `web/controller.html` | Phone controller web page |
+| `raspberry_pi/phone_server.py` + `web/` | Phone controller app (served by the Pi) |
+| `raspberry_pi/settings_store.py` | Saves settings changed in the app |
 | `raspberry_pi/vision_worker.py` | Runs `tank_vision` on a background thread |
 | `run_tank.py` | Starts everything on the Pi |
 | `systemd/tank.service` | Optional: start on boot |
@@ -101,20 +104,51 @@ python3 tank-control/run_tank.py                          # Pico + camera, start
 python3 tank-control/run_tank.py --mode auto              # drive itself, no phone needed
 ```
 
-Phone: put the phone and the Pi on the same Wi-Fi (or join the Pi to the
-phone's hotspot), find the Pi's address with `hostname -I`, and open
-`http://<that-address>:8080`. Run with `--key 1234` and open
-`http://<address>:8080/?key=1234` so nobody else on the network can drive it.
+## Phone controller app
 
-- **MANUAL**: drag the joystick; let go and it stops. If the phone stops sending for 0.5 s, the tank stops.
-- **AUTO**: the tank searches for the red target (turning in place in short
-  bursts toward where it last saw it), follows it at the vision controller's
-  capped speed, and holds still when it briefly loses it. Hit-scan hits show on the status line.
-- **STOP**: always stops, and stays stopped until you tap MANUAL or AUTO.
-- `--require-phone` makes AUTO stop if the phone page is closed (dead-man switch).
+`run_tank.py` serves the controller from the Pi, so there is nothing to install
+from an app store. Put the phone and the Pi on the same Wi-Fi (or join the Pi
+to the phone's hotspot), find the Pi's address with `hostname -I`, and open
+`http://<that-address>:8080` in the phone's browser. To get an app icon:
+Android Chrome menu ⋮ → "Add to Home screen"; iPhone Safari share button →
+"Add to Home Screen". Run with `--key 1234` and open
+`http://<address>:8080/?key=1234` once so nobody else on the network can drive it
+(the phone remembers the key).
+
+The screen works like a game pad, Wentworth-themed (gold and black, leopard splash screen). It only works sideways; holding the phone upright shows "Turn your phone sideways". On Android the first tap also goes full screen and locks landscape.
+
+- **Health bars**: YOU and ENEMY, both red, 7 hits each (`--health` changes it).
+- **D-pad** (left): ▲ forward, ▼ back, ◀ ▶ spin in place; ▲ + ▶ is a gentle arc.
+- **Analog stick** (right): drag to drive, push further to go faster. **Tap the middle of the stick to FIRE**, like pressing a stick down on a game pad.
+- **FIRE** (stick centre): hit scan. The shot hits only if the camera has a confirmed target
+  under the crosshair at that moment (the crosshair turns red and says LOCKED);
+  otherwise it is a miss. The ring around the stick's centre shows the 1 s reload (`--reload`).
+- **AUTO-FIRE**: when on, the tank fires by itself whenever it is locked, so you
+  just drive the crosshair onto the enemy. AUTO mode always auto-fires.
+- **AI ON/OFF** switch at the top: ON = AUTO mode, the tank drives, aims and
+  shoots by itself; OFF = you drive. Touching the D-pad or stick turns AI off and
+  gives you control. **STOP** always stops; driving again or turning AI on leaves it.
+- At 0 health the tank is **destroyed**: motors lock until REMATCH. At 0 enemy
+  health you get **VICTORY**.
+- **⚙** opens the Track test (each track on its own, timed 1 s moves) and Drive
+  settings (speed cap, turning, per-track power, dead zone, flip/swap tracks).
+  Everything is a percentage of full power, so no wheel or track size is needed.
+  Settings are saved to `tank-control/settings.json` on the Pi (not in git).
+- Laptop: W A S D or arrows drive, F or Enter fires, space = STOP.
+- **Logo**: the splash screen and home-screen icon use the Wentworth logo (`web/logo.png`, `web/logo-512.png`); `web/leopard.svg` is shown if logo.png is missing.
+
+**Two tanks:** start each with `--peer http://<other-pi>:8080`. Each hit we
+land is sent to the other tank so its own YOU bar drops, and REMATCH resets both.
+Without `--peer`, the ENEMY bar still counts your hits.
+
+Try it with no robot at all: `python3 tank-control/run_tank.py --dry-run --no-camera --practice`
+(`--practice` makes every shot count as locked so you can see hits and the health bars),
+then open `http://<pi-address>:8080` (or `http://localhost:8080` on the Pi itself).
+
+`--require-phone` makes AUTO stop if the phone page is closed (dead-man switch).
 
 To start on boot, see `systemd/tank.service`. Trims and autonomy timings can be
-set with `--settings` (copy and edit `settings.example.json`).
+set in the app, or in `tank-control/settings.json` (see `settings.example.json`).
 
 Limits to know: there is no distance or bump sensor in the hardware list, so
 AUTO cannot see walls. It only turns in place while searching and only drives

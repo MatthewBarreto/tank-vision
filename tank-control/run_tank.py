@@ -6,6 +6,11 @@
     python3 tank-control/run_tank.py --no-camera        # phone driving only
     python3 tank-control/run_tank.py --key 4821         # phone must open http://<pi>:8080/?key=4821
     python3 tank-control/run_tank.py --require-phone    # AUTO stops if the phone page goes away
+    python3 tank-control/run_tank.py --dry-run --no-camera --practice   # every shot counts as on target
+    python3 tank-control/run_tank.py --peer http://192.168.1.42:8080     # tell the other tank when we hit it
+
+Settings changed in the phone app (speed cap, turning, trims, flipping a track)
+are saved to tank-control/settings.json and loaded on the next start.
 
 Phone: open http://<pi-address>:8080 (find the address with `hostname -I`).
 Ctrl-C stops the motors and exits.
@@ -23,11 +28,14 @@ sys.path.insert(0, str(HERE.parent))   # tank_vision/
 
 from raspberry_pi.autonomy import Autonomy, AutonomyConfig  # noqa: E402
 from raspberry_pi.differential_drive import DifferentialDrive, DriveConfig  # noqa: E402
+from raspberry_pi.game import Game, GameConfig, http_peer  # noqa: E402
 from raspberry_pi.mode_manager import ModeManager, MODES, STOP  # noqa: E402
 from raspberry_pi.phone_server import make_server, serve_in_background  # noqa: E402
 from raspberry_pi.serial_bridge import DryRunBridge, SerialBridge  # noqa: E402
+from raspberry_pi.settings_store import SettingsStore  # noqa: E402
 
 CONTROL_HZ = 20
+DEFAULT_SETTINGS = HERE / "settings.json"
 
 
 def log(msg):
@@ -36,7 +44,7 @@ def log(msg):
 
 def load_settings(path):
     """Optional JSON: {"drive": {...DriveConfig}, "autonomy": {...AutonomyConfig}}."""
-    if not path:
+    if not path or not Path(path).exists():
         return DriveConfig(), AutonomyConfig()
     data = json.loads(Path(path).read_text())
     return DriveConfig(**data.get("drive", {})), AutonomyConfig(**data.get("autonomy", {}))
@@ -53,7 +61,15 @@ def main():
     p.add_argument("--no-camera", action="store_true")
     p.add_argument("--vision-config", help="tank_vision JSON config, e.g. config/red_cup.json")
     p.add_argument("--rotate180", action="store_true")
-    p.add_argument("--settings", help="tank-control JSON settings (drive trims, autonomy)")
+    p.add_argument("--practice", action="store_true",
+                   help="no target needed: every shot counts as locked on (to try the game screen)")
+    p.add_argument("--health", type=int, default=7, help="hits it takes to destroy a tank (default 7)")
+    p.add_argument("--reload", type=float, default=1.0, help="seconds between shots (default 1.0)")
+    p.add_argument("--peer", help="the other tank's controller URL, e.g. http://192.168.1.42:8080")
+    p.add_argument("--peer-key", help="the other tank's --key, if it uses one")
+    p.add_argument("--settings", default=str(DEFAULT_SETTINGS),
+                   help="tank-control JSON settings, loaded at start and saved from the phone app "
+                        "(default tank-control/settings.json)")
     a = p.parse_args()
     # systemd and `kill` send SIGTERM: treat it like Ctrl-C so the motors stop.
     signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
@@ -74,11 +90,23 @@ def main():
         if vision is not None:
             v = {"track": vision.track_status, "hits": vision.hits,
                  "fps": round(vision.fps, 1), "error": vision.error}
+        now = time.monotonic()
         return {"mode": modes.mode, "reason": state["reason"], "motors": list(state["motors"]),
+                "locked": is_locked(now), "practice": a.practice, "game": game.snapshot(now),
                 "auto_state": state["auto"], "vision": v,
                 "pico": "dry-run" if a.dry_run else ("ok" if state["pico_ok"] else "no reply")}
 
-    server = make_server(modes, status, port=a.http_port, key=a.key)
+    peer = http_peer(a.peer, a.peer_key, log=log) if a.peer else None
+    game = Game(GameConfig(max_health=a.health, reload_s=a.reload), peer=peer, log=log)
+
+    def is_locked(now):
+        if a.practice:
+            return True
+        return vision is not None and vision.is_locked(now)
+
+    store = SettingsStore(drive, a.settings, log=log)
+    server = make_server(modes, status, port=a.http_port, key=a.key, settings=store,
+                         game=game, is_locked=is_locked)
     serve_in_background(server)
     log(f"PHONE CONTROLLER on http://<this-pi>:{a.http_port}/" + (f"?key={a.key}" if a.key else ""))
     log(f"START mode={modes.mode}")
@@ -97,7 +125,17 @@ def main():
                 if d.source != "auto":
                     autonomy.reset()      # start fresh (search toward last side) when AUTO resumes
                     astate = "off"
-                left, right = drive.command(d.forward, d.turn, d.speed_scale)
+                if game.outcome == "lose":
+                    d.forward = d.turn = 0.0
+                    d.wheels = None
+                    d.reason = "destroyed: tap REMATCH"
+                elif d.source in ("manual", "auto") and (game.cfg.auto_fire or d.source == "auto") \
+                        and is_locked(now) and not a.practice:
+                    game.fire(now, True, "auto")
+                if d.wheels is not None:
+                    left, right = drive.raw_command(*d.wheels, d.speed_scale)
+                else:
+                    left, right = drive.command(d.forward, d.turn, d.speed_scale)
                 bridge.send_motors(left, right)   # every tick, zeros too: keeps the Pico watchdog fed
                 state.update(motors=(left, right), reason=d.reason, auto=astate)
 

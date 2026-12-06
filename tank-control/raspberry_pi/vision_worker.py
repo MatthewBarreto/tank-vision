@@ -26,6 +26,8 @@ class VisionWorker:
         self.track_status = "off"
         self.hits = 0
         self.fps = 0.0
+        self.locked = False          # confirmed target under the crosshair for hit_dwell_frames
+        self.locked_t: float | None = None
         self.error: str | None = None
 
     def start(self):
@@ -43,19 +45,24 @@ class VisionWorker:
             age = None if self.follow_t is None else now - self.follow_t
             return self.follow, age
 
+    def is_locked(self, now: float, max_age_s: float = 0.3) -> bool:
+        """Locked on a target right now (stale vision never counts)."""
+        with self._lock:
+            return self.locked and self.locked_t is not None and now - self.locked_t <= max_age_s
+
     def _run(self):
         try:
             from tank_vision.config import VisionConfig
             from tank_vision.detector import CupDetector
             from tank_vision.sources import PicameraSource
-            from tank_vision.targeting import FollowController, HitScan
+            from tank_vision.targeting import FollowController, HitScan, on_target
             from tank_vision.tracker import Tracker
 
             cfg = VisionConfig.load(self.config_path) if self.config_path else VisionConfig()
             detector, tracker = CupDetector(cfg), Tracker(cfg.tracker)
             follow, hitscan = FollowController(cfg.targeting), HitScan(cfg.targeting)
             source = self._source or PicameraSource(*self.size, rotate180=self.rotate180)
-            started, frames = time.monotonic(), 0
+            started, frames, on_frames = time.monotonic(), 0, 0
             with source as it:
                 for frame, _stamp, _meta in it:
                     if self._stop.is_set():
@@ -67,7 +74,11 @@ class VisionWorker:
                     now = time.monotonic()
                     cmd = follow.update(track, size)
                     hit = hitscan.update(track, size, now)
+                    on = track.status == "confirmed" and track.box is not None and on_target(track.box, size, cfg.targeting)
+                    on_frames = on_frames + 1 if on else 0
                     with self._lock:
+                        self.locked = on_frames >= cfg.targeting.hit_dwell_frames
+                        self.locked_t = now
                         self.follow, self.follow_t = cmd, now
                         self.track_status = track.status
                         self.fps = frames / max(now - started, 1e-3)

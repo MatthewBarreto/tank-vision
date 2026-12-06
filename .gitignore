@@ -8,3 +8,5 @@ diag/
 *.jsonl
 .DS_Store
 Thumbs.db
+settings.json
+settings.tmp
