@@ -56,7 +56,7 @@ make it worse. Keep the tank **lifted off the table** until step 6.
     ```
     python3 tank-control/run_tank.py --vision-config config/red_cup.json
     ```
-    Put the red cup in view: the crosshair should turn red (LOCKED) when it is centred, and tapping the middle of the stick should hit. Then tap AUTO. It should turn toward the cup and drive to it; take the cup
+    Put the red cup in view: the crosshair should turn red (LOCKED) when it is centred, and tapping the middle of the stick should hit. Then turn AI ON. It should turn toward the cup and drive to it; take the cup
     away and it should hold still, then search by turning in place. STOP at any time.
 
 If something stops working: the Pico stops the motors by itself 0.5 s after the Pi goes quiet,

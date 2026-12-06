@@ -125,8 +125,9 @@ The screen works like a game pad, Wentworth-themed (gold and black, leopard spla
   otherwise it is a miss. The ring around the stick's centre shows the 1 s reload (`--reload`).
 - **AUTO-FIRE**: when on, the tank fires by itself whenever it is locked, so you
   just drive the crosshair onto the enemy. AUTO mode always auto-fires.
-- **DRIVE / AUTO / STOP**: touching the D-pad or stick takes over from AUTO.
-  STOP always stops and stays stopped until you pick another mode.
+- **AI ON/OFF** switch at the top: ON = AUTO mode, the tank drives, aims and
+  shoots by itself; OFF = you drive. Touching the D-pad or stick turns AI off and
+  gives you control. **STOP** always stops; driving again or turning AI on leaves it.
 - At 0 health the tank is **destroyed**: motors lock until REMATCH. At 0 enemy
   health you get **VICTORY**.
 - **⚙** opens the Track test (each track on its own, timed 1 s moves) and Drive

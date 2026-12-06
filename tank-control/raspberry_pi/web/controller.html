@@ -47,6 +47,13 @@
   #modes button.on[data-mode=manual] { background:var(--gold); border-color:var(--gold); color:#231F20; }
   #modes button.on[data-mode=auto] { background:#fff; border-color:#fff; color:#231F20; }
   #modes button[data-mode=stop] { border-color:var(--red); }
+  /* AI ON/OFF: ON = the tank drives, aims and shoots by itself (AUTO mode). */
+  #modes .ai { display:flex; align-items:center; gap:8px; padding:7px 16px 7px 8px; }
+  #modes .ai .sw { width:38px; height:22px; border-radius:11px; background:#0b0a0a; border:2px solid var(--line); position:relative; }
+  #modes .ai .sw::after { content:""; position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%; background:var(--dim); transition:left .15s; }
+  #modes .ai.on { background:#fff; border-color:#fff; color:#231F20; }
+  #modes .ai.on .sw { background:var(--gold); border-color:var(--gold); }
+  #modes .ai.on .sw::after { left:18px; background:#231F20; }
   #modes button.on[data-mode=stop] { background:var(--red); }
 
   /* ---------- center: crosshair ---------- */
@@ -156,8 +163,7 @@
   </div>
 
   <div id="modes">
-    <button data-mode="manual">DRIVE</button>
-    <button data-mode="auto">AUTO</button>
+    <button id="ai" class="ai"><span class="sw"></span>AI <b id="aiState">OFF</b></button>
     <button data-mode="stop">STOP</button>
   </div>
 
@@ -280,7 +286,8 @@ function show(s) {
   if (!s || !s.mode) return;
   st = s;
   const g = s.game;
-  document.querySelectorAll("#modes button").forEach(b => b.classList.toggle("on", b.dataset.mode === s.mode));
+  document.querySelectorAll("#modes button[data-mode]").forEach(b => b.classList.toggle("on", b.dataset.mode === s.mode));
+  $("ai").classList.toggle("on", s.mode === "auto"); $("aiState").textContent = s.mode === "auto" ? "ON" : "OFF";
   segs($("youSegs"), g.health, g.max_health); segs($("enemySegs"), g.enemy_health, g.max_health);
   $("youNum").textContent = g.health + "/" + g.max_health; $("enemyNum").textContent = g.enemy_health + "/" + g.max_health;
   document.querySelector(".hp.you").classList.toggle("low", g.health <= 2 && g.health > 0);
@@ -288,7 +295,7 @@ function show(s) {
   $("link").classList.toggle("ok", Date.now() - lastOk < 1500);
   $("reticle").classList.toggle("locked", !!s.locked);
   $("lockText").textContent = s.locked ? (s.practice ? "LOCKED (PRACTICE)" : "LOCKED") : (s.vision.track === "off" ? "NO CAMERA" : "NO TARGET");
-  $("info").textContent = `${s.mode === "manual" ? "DRIVE" : s.mode.toUpperCase()} · ${s.reason} · tracks ${Math.round(s.motors[0] / 10)}% / ${Math.round(s.motors[1] / 10)}% · pico ${s.pico}`;
+  $("info").textContent = `${s.mode === "auto" ? "AI ON · " + s.auto_state : s.mode === "manual" ? "AI OFF" : s.mode.toUpperCase()} · ${s.reason} · tracks ${Math.round(s.motors[0] / 10)}% / ${Math.round(s.motors[1] / 10)}% · pico ${s.pico}`;
   $("motorline").textContent = `Motors now: left ${Math.round(s.motors[0] / 10)}%, right ${Math.round(s.motors[1] / 10)}%`;
   $("autofire").classList.toggle("on", g.auto_fire);
   const p = g.reload_s ? 1 - g.reload_left / g.reload_s : 1;
@@ -312,7 +319,12 @@ function show(s) {
 
 // ================= modes =================
 async function setMode(m) { vib(25); show(await api("mode", {mode: m})); }
-document.querySelectorAll("#modes button").forEach(b => b.addEventListener("pointerdown", () => setMode(b.dataset.mode)));
+document.querySelectorAll("#modes button[data-mode]").forEach(b => b.addEventListener("pointerdown", () => setMode(b.dataset.mode)));
+$("ai").addEventListener("pointerdown", async () => {
+  const on = !(st && st.mode === "auto");
+  await setMode(on ? "auto" : "manual");
+  toast(on ? "AI ON: the tank drives and shoots by itself" : "AI OFF: you have control");
+});
 
 // ================= driving: D-pad + analog stick =================
 const speed = $("speed");
@@ -330,7 +342,9 @@ function dpadVector() {
 }
 const driving = () => stickHeld || dirs.size > 0;
 function command() { return stickHeld ? stick : dpadVector(); }
-async function ensureDrive() { if (st && st.mode !== "manual") await setMode("manual"); }   // touching the controls takes over from AUTO
+async function ensureDrive() {   // touching the D-pad or stick takes over: AI turns off
+  if (st && st.mode !== "manual") { const wasAI = st.mode === "auto"; await setMode("manual"); if (wasAI) toast("AI OFF: you have control"); }
+}
 function sendNow() { api("drive", {...command(), speed: speed.value / 100}).then(show); }
 
 document.querySelectorAll(".dpad button").forEach(b => {
