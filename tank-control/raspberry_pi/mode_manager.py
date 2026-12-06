@@ -85,7 +85,7 @@ class ModeManager:
             mode, joy, joy_t, phone_t, k = self.mode, self._joy, self._joy_t, self._phone_t, self.speed_scale
             raw, raw_t = self._raw, self._raw_t
         if mode == STOP:
-            return Decision(0.0, 0.0, k, STOP, "stopped (tap MANUAL or AUTO)")
+            return Decision(0.0, 0.0, k, STOP, "stopped (tap DRIVE or AUTO)")
         if mode == TEST:
             if raw_t is None or now - raw_t > self.manual_timeout_s:
                 return Decision(0.0, 0.0, k, TEST, "test: no slider input", (0.0, 0.0))

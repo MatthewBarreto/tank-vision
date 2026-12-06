@@ -6,217 +6,376 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tank">
-<meta name="theme-color" content="#111418">
+<meta name="theme-color" content="#0a0d12">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.svg">
 <title>Tank controller</title>
 <style>
-  :root { --bg:#111418; --panel:#1c2128; --line:#333a44; --text:#e8eaed; --dim:#9aa0a6;
-          --accent:#4c8dff; --auto:#2fbf71; --test:#f5a524; --stop:#e5484d; }
-  * { box-sizing:border-box; -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; }
-  html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font:15px system-ui, sans-serif; overscroll-behavior:none; }
-  body { display:flex; flex-direction:column; gap:10px; padding:calc(10px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom)); }
-  button { font:inherit; color:var(--text); background:var(--panel); border:2px solid var(--line); border-radius:12px; }
-  button:active { filter:brightness(1.3); }
-  .modes { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; }
-  .modes button { padding:13px 0; font-weight:700; letter-spacing:.02em; }
-  .modes button.on[data-mode=manual] { background:var(--accent); border-color:var(--accent); }
-  .modes button.on[data-mode=auto] { background:var(--auto); border-color:var(--auto); }
-  .modes button.on[data-mode=test] { background:var(--test); border-color:var(--test); color:#111; }
-  .modes button[data-mode=stop] { border-color:var(--stop); }
-  .modes button.on[data-mode=stop] { background:var(--stop); }
-  #status { background:var(--panel); border-radius:12px; padding:8px 12px; font-size:13px; line-height:1.55; }
-  #status b { color:var(--text); font-weight:600; } #status .k { color:var(--dim); }
-  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--stop); margin-right:5px; }
-  .dot.ok { background:var(--auto); }
-  .bars { display:grid; grid-template-columns:auto 1fr; gap:3px 8px; align-items:center; margin-top:4px; }
-  .bar { height:8px; background:#0b0e12; border-radius:4px; position:relative; overflow:hidden; }
-  .bar i { position:absolute; top:0; bottom:0; left:50%; background:var(--accent); }
-  .tabs { display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; }
-  .tabs button { padding:9px 0; border-radius:10px; font-size:14px; }
+  :root { --bg:#0a0d12; --panel:#151a22; --panel2:#1d2430; --line:#2c3544; --text:#eef1f5; --dim:#8a94a6;
+          --blue:#3d7bff; --green:#2fd27a; --amber:#ffb020; --red:#ff4757; --hp:#2fd27a; --enemy:#ff4757; }
+  * { box-sizing:border-box; -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; -webkit-touch-callout:none; }
+  html, body { margin:0; height:100%; background:radial-gradient(ellipse at 50% 40%, #121826 0%, var(--bg) 70%); color:var(--text);
+               font:600 14px system-ui, -apple-system, "Segoe UI", sans-serif; overscroll-behavior:none; overflow:hidden; touch-action:none; }
+  button { font:inherit; color:var(--text); background:var(--panel2); border:2px solid var(--line); border-radius:12px; touch-action:none; }
+  body { display:grid; height:100dvh; gap:8px;
+         padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
+         grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto 1fr auto; grid-template-areas:"hud" "modes" "center" "pad"; }
+
+  /* ---------- HUD ---------- */
+  #hud { grid-area:hud; display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); gap:10px; align-items:center; }
+  .hp { display:flex; flex-direction:column; gap:4px; }
+  .hp.enemy { align-items:flex-end; }
+  .hp .name { font-size:12px; letter-spacing:.12em; color:var(--dim); }
+  .hp .name b { color:var(--text); }
+  .segs { display:flex; gap:3px; width:100%; max-width:260px; }
+  .hp.enemy .segs { flex-direction:row-reverse; }
+  .seg { flex:1; height:14px; border-radius:3px; background:#232b38; transform:skewX(-14deg); transition:background .25s; }
+  .hp.you .seg.on { background:var(--hp); box-shadow:0 0 8px #2fd27a88; }
+  .hp.enemy .seg.on { background:var(--enemy); box-shadow:0 0 8px #ff475788; }
+  .hp.low .seg.on { animation:blink .6s infinite alternate; }
+  @keyframes blink { to { opacity:.35; } }
+  #gear { width:42px; height:42px; border-radius:50%; font-size:20px; padding:0; }
+  #link { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--red); margin-right:4px; }
+  #link.ok { background:var(--green); }
+
+  /* ---------- modes ---------- */
+  #modes { grid-area:modes; display:flex; gap:6px; justify-content:center; }
+  #modes button { padding:7px 14px; border-radius:20px; font-size:13px; letter-spacing:.06em; }
+  #modes button.on[data-mode=manual] { background:var(--blue); border-color:var(--blue); }
+  #modes button.on[data-mode=auto] { background:var(--green); border-color:var(--green); color:#062; }
+  #modes button[data-mode=stop] { border-color:var(--red); }
+  #modes button.on[data-mode=stop] { background:var(--red); }
+
+  /* ---------- center: crosshair ---------- */
+  #center { grid-area:center; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; min-height:0; position:relative; }
+  #reticle { width:min(34vmin, 170px); aspect-ratio:1; position:relative; }
+  #reticle svg { width:100%; height:100%; transition:transform .2s; }
+  #reticle .ring { stroke:#5b6678; }
+  #reticle.locked .ring { stroke:var(--red); }
+  #reticle.locked svg { transform:scale(.88); }
+  #lockText { font-size:15px; letter-spacing:.2em; color:var(--dim); }
+  #reticle.locked + #lockText { color:var(--red); }
+  #info { font-size:12px; color:var(--dim); text-align:center; font-weight:500; }
+  #toast { position:absolute; top:4px; left:50%; transform:translateX(-50%); padding:6px 14px; border-radius:16px; background:#000a;
+           font-size:15px; letter-spacing:.05em; opacity:0; transition:opacity .2s; white-space:nowrap; pointer-events:none; }
+  #toast.show { opacity:1; }
+  #flash { position:fixed; inset:0; pointer-events:none; opacity:0; transition:opacity .35s; }
+
+  /* ---------- controls ---------- */
+  #pad { grid-area:pad; display:grid; grid-template-columns:1fr auto 1fr; align-items:end; gap:8px; padding-bottom:4px; }
+  .left, .right { display:flex; align-items:center; gap:14px; }
+  .right { justify-content:flex-end; }
+  .dpad { --s:min(15vmin, 62px); width:calc(var(--s) * 3); height:calc(var(--s) * 3); display:grid;
+          grid-template-columns:repeat(3, var(--s)); grid-template-rows:repeat(3, var(--s)); }
+  .dpad button { border-radius:10px; background:linear-gradient(#262e3b, #1a202a); font-size:22px; color:#c6cede; padding:0; border-color:#323c4c; }
+  .dpad button.on { background:var(--blue); color:#fff; }
+  .dpad .u { grid-area:1/2; } .dpad .l { grid-area:2/1; } .dpad .r { grid-area:2/3; } .dpad .d { grid-area:3/2; }
+  .dpad .hub { grid-area:2/2; background:#1a202a; border-radius:4px; margin:4px; }
+  .stick { --s:min(36vmin, 170px); width:var(--s); height:var(--s); border-radius:50%; position:relative;
+           background:radial-gradient(circle, #1f2633 0%, #141922 72%); border:2px solid var(--line); box-shadow:inset 0 0 20px #0008; }
+  .stick .knob { position:absolute; width:44%; height:44%; left:28%; top:28%; border-radius:50%;
+                 background:radial-gradient(circle at 35% 30%, #4a5568, #232a36); border:2px solid #4a5568; box-shadow:0 6px 14px #000a; pointer-events:none; }
+  .stick.on .knob { border-color:var(--blue); }
+  .fireCol { display:flex; flex-direction:column; align-items:center; gap:8px; }
+  #fire { --s:min(22vmin, 96px); width:var(--s); height:var(--s); border-radius:50%; font-size:16px; letter-spacing:.1em; color:#fff; border:none; position:relative;
+          background:conic-gradient(var(--red) calc(var(--p, 1) * 360deg), #3a2228 0); padding:6px; }
+  #fire span { display:flex; align-items:center; justify-content:center; width:100%; height:100%; border-radius:50%;
+               background:radial-gradient(circle at 40% 35%, #ff6b78, #c81e33); box-shadow:0 6px 16px #0009; }
+  #fire.reload span { filter:grayscale(.7) brightness(.7); }
+  #fire:active span { transform:scale(.94); }
+  .chip { padding:6px 10px; border-radius:16px; font-size:11px; letter-spacing:.08em; }
+  .chip.on { background:var(--amber); color:#221; border-color:var(--amber); }
+  .speedBox { display:flex; flex-direction:column; align-items:center; gap:2px; font-size:11px; color:var(--dim); }
+  .speedBox input { width:min(26vw, 140px); }
+
+  /* ---------- portrait: shrink controls to fit one row ---------- */
+  @media (orientation: portrait) {
+    #pad { grid-template-columns:auto 1fr auto; }
+    .left { flex-direction:column; gap:8px; }
+    .dpad { --s:min(12.5vw, 62px); }
+    .stick { --s:min(32vw, 170px); }
+    #fire { --s:min(19vw, 96px); }
+    .right { gap:8px; }
+    .speedBox input { width:min(36vw, 140px); }
+    #info { padding:0 8px; }
+  }
+
+  /* ---------- landscape: controls at the sides, like a game pad ---------- */
+  @media (orientation: landscape) {
+    body { grid-template-columns:auto 1fr auto; grid-template-rows:auto auto 1fr;
+           grid-template-areas:"hud hud hud" "modes modes modes" "lpad center rpad"; }
+    #pad { display:contents; }
+    .left { grid-area:lpad; align-self:end; flex-direction:column; align-items:flex-start; }
+    .right { grid-area:rpad; align-self:end; }
+    .mid { display:none; }
+  }
+
+  /* ---------- overlays ---------- */
+  .overlay { position:fixed; inset:0; background:#05070bf2; display:none; flex-direction:column; z-index:10;
+             padding:calc(12px + env(safe-area-inset-top)) 14px calc(12px + env(safe-area-inset-bottom)); gap:10px; overflow-y:auto; touch-action:pan-y; }
+  .overlay.show { display:flex; }
+  #over { align-items:center; justify-content:center; gap:16px; text-align:center; }
+  #over h1 { margin:0; font-size:44px; letter-spacing:.12em; }
+  #over.win h1 { color:var(--green); } #over.lose h1 { color:var(--red); }
+  #over button { padding:14px 34px; font-size:18px; letter-spacing:.1em; border-color:var(--text); }
+  .ohead { display:flex; justify-content:space-between; align-items:center; }
+  .tabs { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .tabs button { padding:9px 0; }
   .tabs button.on { border-color:var(--text); }
-  section { display:none; flex:1; min-height:0; flex-direction:column; gap:10px; }
-  section.on { display:flex; }
-  canvas#sim { width:100%; height:150px; background:#0b0e12; border-radius:12px; border:1px solid var(--line); }
-  .hint { color:var(--dim); font-size:12px; text-align:center; }
-  #padwrap { flex:1; display:flex; align-items:center; justify-content:center; min-height:150px; }
-  #pad { width:min(74vw, 34vh); height:min(74vw, 34vh); border-radius:50%; background:radial-gradient(circle, #232a33 0%, #1a1f26 70%); border:2px solid var(--line); position:relative; touch-action:none; }
-  #pad.off { opacity:.35; }
-  #knob { position:absolute; width:34%; height:34%; left:33%; top:33%; border-radius:50%; background:var(--accent); box-shadow:0 4px 16px #0008; pointer-events:none; }
-  .row { display:flex; align-items:center; gap:10px; background:var(--panel); border-radius:12px; padding:9px 12px; }
-  .row input[type=range] { flex:1; }
-  .row label { flex:1; }
-  .row b { min-width:44px; text-align:right; }
-  .tracks { flex:1; display:grid; grid-template-columns:1fr 1fr; gap:12px; min-height:180px; }
+  .tab { display:none; flex-direction:column; gap:10px; }
+  .tab.on { display:flex; }
+  .row { display:flex; align-items:center; gap:10px; background:var(--panel); border-radius:12px; padding:9px 12px; font-weight:500; }
+  .row input[type=range] { flex:1; } .row label { flex:1; } .row b { min-width:44px; text-align:right; }
+  .note { color:var(--dim); font-size:12px; line-height:1.45; font-weight:500; }
+  .tracks { display:grid; grid-template-columns:1fr 1fr; gap:12px; height:220px; }
   .track { background:var(--panel); border-radius:12px; position:relative; touch-action:none; overflow:hidden; border:2px solid var(--line); }
-  .track .fill { position:absolute; left:0; right:0; background:var(--test); opacity:.85; }
-  .track .mid { position:absolute; left:0; right:0; top:50%; border-top:1px dashed var(--dim); }
-  .track .lab { position:absolute; left:0; right:0; top:8px; text-align:center; font-weight:700; }
+  .track .fill { position:absolute; left:0; right:0; background:var(--amber); opacity:.85; }
+  .track .mid2 { position:absolute; left:0; right:0; top:50%; border-top:1px dashed var(--dim); }
+  .track .lab { position:absolute; left:0; right:0; top:8px; text-align:center; }
   .track .val { position:absolute; left:0; right:0; bottom:8px; text-align:center; color:var(--dim); }
-  .grid4 { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
-  .grid4 button { padding:11px 0; }
-  .toggle { width:52px; height:30px; border-radius:15px; background:#0b0e12; border:2px solid var(--line); position:relative; flex:none; }
+  .grid4 { display:grid; grid-template-columns:1fr 1fr; gap:6px; } .grid4 button { padding:11px 0; }
+  .toggle { width:52px; height:30px; border-radius:15px; background:#0b0e12; border:2px solid var(--line); position:relative; flex:none; padding:0; }
   .toggle::after { content:""; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:var(--dim); transition:left .15s; }
-  .toggle.on { background:var(--accent); border-color:var(--accent); }
-  .toggle.on::after { left:25px; background:#fff; }
-  #settings { overflow-y:auto; }
-  .note { color:var(--dim); font-size:12px; padding:0 4px; line-height:1.45; }
+  .toggle.on { background:var(--blue); border-color:var(--blue); } .toggle.on::after { left:25px; background:#fff; }
+  #motorline { font-size:12px; color:var(--dim); font-weight:500; }
 </style>
 </head>
 <body>
-  <div class="modes">
+  <div id="hud">
+    <div class="hp you"><div class="name"><span id="link"></span><b>YOU</b> <span id="youNum"></span></div><div class="segs" id="youSegs"></div></div>
+    <button id="gear" title="Settings">⚙</button>
+    <div class="hp enemy"><div class="name"><span id="enemyNum"></span> <b>ENEMY</b></div><div class="segs" id="enemySegs"></div></div>
+  </div>
+
+  <div id="modes">
     <button data-mode="manual">DRIVE</button>
     <button data-mode="auto">AUTO</button>
-    <button data-mode="test">TEST</button>
     <button data-mode="stop">STOP</button>
   </div>
 
-  <div id="status">connecting…</div>
-
-  <div class="tabs">
-    <button data-tab="drive" class="on">Drive</button>
-    <button data-tab="test">Track test</button>
-    <button data-tab="settings">Settings</button>
+  <div id="center">
+    <div id="toast"></div>
+    <div id="reticle">
+      <svg viewBox="0 0 100 100" fill="none" stroke-width="3" stroke-linecap="round">
+        <circle class="ring" cx="50" cy="50" r="34"/>
+        <path class="ring" d="M50 6v18M50 76v18M6 50h18M76 50h18"/>
+        <circle class="ring" cx="50" cy="50" r="2.5" fill="currentColor"/>
+      </svg>
+    </div>
+    <div id="lockText">NO TARGET</div>
+    <div id="info">connecting…</div>
   </div>
 
-  <section id="drive" class="on">
-    <canvas id="sim"></canvas>
-    <div class="hint">Preview of what the motors are told (not a real position). Tap to recentre.</div>
-    <div id="padwrap"><div id="pad"><div id="knob"></div></div></div>
-    <div class="row"><span>Speed</span><input id="speed" type="range" min="10" max="100" value="50"><b id="speedv">50%</b></div>
-    <div class="hint">Laptop: W A S D or arrow keys, space = stop</div>
-  </section>
-
-  <section id="test">
-    <div class="note">Lift the tank so the tracks are off the table. Push a slider up: that track should roll <b>forward</b>. If it rolls backwards, turn on "Flip left/right track" in Settings. If the wrong track moves, turn on "Swap sides".</div>
-    <div class="tracks">
-      <div class="track" data-side="left"><div class="fill"></div><div class="mid"></div><div class="lab">LEFT</div><div class="val">0%</div></div>
-      <div class="track" data-side="right"><div class="fill"></div><div class="mid"></div><div class="lab">RIGHT</div><div class="val">0%</div></div>
+  <div id="pad">
+    <div class="left">
+      <div class="dpad">
+        <button class="u" data-dir="u">▲</button>
+        <button class="l" data-dir="l">◀</button>
+        <div class="hub"></div>
+        <button class="r" data-dir="r">▶</button>
+        <button class="d" data-dir="d">▼</button>
+      </div>
+      <div class="speedBox"><input id="speed" type="range" min="20" max="100" value="60"><span>SPEED <b id="speedv">60%</b></span></div>
     </div>
-    <div class="grid4">
-      <button data-move="1,1">Forward 1 s</button>
-      <button data-move="-1,-1">Back 1 s</button>
-      <button data-move="-1,1">Spin left 1 s</button>
-      <button data-move="1,-1">Spin right 1 s</button>
+    <div class="mid"></div>
+    <div class="right">
+      <div class="stick" id="stick"><div class="knob"></div></div>
+      <div class="fireCol">
+        <button id="fire"><span>FIRE</span></button>
+        <button class="chip" id="autofire">AUTO-FIRE</button>
+      </div>
     </div>
-    <div class="row"><span>Test power</span><input id="tpower" type="range" min="10" max="100" value="40"><b id="tpowerv">40%</b></div>
-  </section>
+  </div>
 
-  <section id="settings">
-    <div class="note">These change how the Pi drives the tank and are saved on the Pi. No wheel or track sizes needed: everything is a percentage of full power.</div>
-    <div class="row"><label>Top speed cap</label><input data-set="max_speed" type="range" min="10" max="100"><b></b></div>
-    <div class="row"><label>Turning sensitivity</label><input data-set="turn_scale" type="range" min="10" max="100"><b></b></div>
-    <div class="row"><label>Left track power</label><input data-set="left_trim" type="range" min="50" max="100"><b></b></div>
-    <div class="row"><label>Right track power</label><input data-set="right_trim" type="range" min="50" max="100"><b></b></div>
-    <div class="note">If the tank drifts right when driving straight, lower the left track power a little (and the other way round).</div>
-    <div class="row"><label>Joystick dead zone</label><input data-set="deadband" type="range" min="0" max="20"><b></b></div>
-    <div class="row"><label>Flip left track</label><button class="toggle" data-flag="left_invert"></button></div>
-    <div class="row"><label>Flip right track</label><button class="toggle" data-flag="right_invert"></button></div>
-    <div class="row"><label>Swap sides</label><button class="toggle" data-flag="swap_sides"></button></div>
-    <button id="defaults" style="padding:11px 0">Reset to defaults</button>
-    <div class="note">Add to home screen: Android Chrome menu ⋮ → "Add to Home screen". iPhone Safari share button → "Add to Home Screen".</div>
-  </section>
+  <div id="flash"></div>
+
+  <div class="overlay" id="over">
+    <h1 id="overTitle"></h1>
+    <div class="note" id="overNote"></div>
+    <button id="rematch">REMATCH</button>
+  </div>
+
+  <div class="overlay" id="menu">
+    <div class="ohead"><b style="font-size:18px">Settings</b><button id="closeMenu" style="padding:8px 16px">Close</button></div>
+    <div class="tabs"><button data-tab="test" class="on">Track test</button><button data-tab="settings">Drive settings</button></div>
+    <div class="tab on" id="tab-test">
+      <div class="note">Lift the tank so the tracks are off the table. Push a slider up: that track should roll <b>forward</b>. Backwards? Turn on "Flip left/right track" under Drive settings. Wrong track moves? Turn on "Swap sides".</div>
+      <div class="tracks">
+        <div class="track" data-side="left"><div class="fill"></div><div class="mid2"></div><div class="lab">LEFT</div><div class="val">0%</div></div>
+        <div class="track" data-side="right"><div class="fill"></div><div class="mid2"></div><div class="lab">RIGHT</div><div class="val">0%</div></div>
+      </div>
+      <div class="grid4">
+        <button data-move="1,1">Forward 1 s</button><button data-move="-1,-1">Back 1 s</button>
+        <button data-move="-1,1">Spin left 1 s</button><button data-move="1,-1">Spin right 1 s</button>
+      </div>
+      <div class="row"><span>Test power</span><input id="tpower" type="range" min="10" max="100" value="40"><b id="tpowerv">40%</b></div>
+      <div id="motorline"></div>
+    </div>
+    <div class="tab" id="tab-settings">
+      <div class="note">Saved on the Pi. No wheel or track sizes needed: everything is a percentage of full power.</div>
+      <div class="row"><label>Top speed cap</label><input data-set="max_speed" type="range" min="10" max="100"><b></b></div>
+      <div class="row"><label>Turning sensitivity</label><input data-set="turn_scale" type="range" min="10" max="100"><b></b></div>
+      <div class="row"><label>Left track power</label><input data-set="left_trim" type="range" min="50" max="100"><b></b></div>
+      <div class="row"><label>Right track power</label><input data-set="right_trim" type="range" min="50" max="100"><b></b></div>
+      <div class="note">Drifts right when driving straight? Lower the left track power a little (and the other way round).</div>
+      <div class="row"><label>Stick dead zone</label><input data-set="deadband" type="range" min="0" max="20"><b></b></div>
+      <div class="row"><label>Flip left track</label><button class="toggle" data-flag="left_invert"></button></div>
+      <div class="row"><label>Flip right track</label><button class="toggle" data-flag="right_invert"></button></div>
+      <div class="row"><label>Swap sides</label><button class="toggle" data-flag="swap_sides"></button></div>
+      <button id="defaults" style="padding:11px 0">Reset drive settings</button>
+      <button id="resetGame" style="padding:11px 0">Restart match (full health)</button>
+      <div class="note">App icon: Android Chrome ⋮ → "Add to Home screen". iPhone Safari share → "Add to Home Screen". Turn the phone sideways for the game-pad layout.</div>
+    </div>
+  </div>
 
 <script>
-// ---------- connection ----------
+// ================= connection =================
 const qkey = new URLSearchParams(location.search).get("key");
-if (qkey) localStorage.setItem("tankKey", qkey);          // remembered for the home-screen icon
+if (qkey) localStorage.setItem("tankKey", qkey);
 const key = qkey || localStorage.getItem("tankKey");
 const headers = {"Content-Type": "application/json"};
 if (key) headers["X-Tank-Key"] = key;
-let st = null, lastOk = 0;
+let st = null, lastOk = 0, lastEvent = 0, first = true;
+const $ = id => document.getElementById(id);
 
 async function api(path, body) {
   try {
-    const r = await fetch("api/" + path, body === undefined ? {headers} :
-                          {method: "POST", headers, body: JSON.stringify(body)});
-    if (r.status === 403) { showError("Wrong or missing key: open the page as http://<pi>:8080/?key=YOURKEY"); return null; }
+    const r = await fetch("api/" + path, body === undefined ? {headers} : {method: "POST", headers, body: JSON.stringify(body)});
+    if (r.status === 403) { $("info").textContent = "Wrong or missing key: open http://<pi>:8080/?key=YOURKEY"; return null; }
     const j = await r.json();
-    if (!r.ok) { showError(j.error || ("HTTP " + r.status)); return null; }
+    if (!r.ok) { toast(j.error || ("HTTP " + r.status)); return null; }
     lastOk = Date.now();
     return j;
   } catch (e) { return null; }
 }
-function showError(msg) { document.getElementById("status").innerHTML = `<span class="dot"></span><b>${msg}</b>`; }
-const pct = v => Math.round(v * 100);
+const vib = p => navigator.vibrate && navigator.vibrate(p);
+
+// ================= HUD =================
+function segs(el, n, max) {
+  if (el.children.length !== max) el.innerHTML = "<i class='seg'></i>".repeat(max);
+  [...el.children].forEach((s, i) => s.classList.toggle("on", i < n));
+}
+let toastTimer;
+function toast(text) { const t = $("toast"); t.textContent = text; t.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 1400); }
+function flash(color) { const f = $("flash"); f.style.background = color; f.style.transition = "none"; f.style.opacity = .45;
+  requestAnimationFrame(() => { f.style.transition = "opacity .4s"; f.style.opacity = 0; }); }
 
 function show(s) {
   if (!s || !s.mode) return;
   st = s;
-  document.querySelectorAll(".modes button").forEach(b => b.classList.toggle("on", b.dataset.mode === s.mode));
-  document.getElementById("pad").classList.toggle("off", s.mode !== "manual");
-  const ok = Date.now() - lastOk < 1500;
-  const [l, r] = s.motors;
-  const bar = v => `<div class="bar"><i style="${v >= 0 ? `left:50%;width:${v / 20}%` : `left:${50 + v / 20}%;width:${-v / 20}%`}"></i></div>`;
-  document.getElementById("status").innerHTML =
-    `<span class="dot ${ok ? "ok" : ""}"></span><b>${ok ? s.mode.toUpperCase() : "LINK LOST"}</b> ${s.reason}<br>` +
-    `<span class="k">auto</span> <b>${s.auto_state}</b> · <span class="k">target</span> <b>${s.vision.track}</b> · ` +
-    `<span class="k">hits</span> <b>${s.vision.hits}</b> · <span class="k">pico</span> <b>${s.pico}</b>` +
-    `<div class="bars"><span class="k">L ${pct(l / 1000)}%</span>${bar(l)}<span class="k">R ${pct(r / 1000)}%</span>${bar(r)}</div>`;
+  const g = s.game;
+  document.querySelectorAll("#modes button").forEach(b => b.classList.toggle("on", b.dataset.mode === s.mode));
+  segs($("youSegs"), g.health, g.max_health); segs($("enemySegs"), g.enemy_health, g.max_health);
+  $("youNum").textContent = g.health + "/" + g.max_health; $("enemyNum").textContent = g.enemy_health + "/" + g.max_health;
+  document.querySelector(".hp.you").classList.toggle("low", g.health <= 2 && g.health > 0);
+  document.querySelector(".hp.enemy").classList.toggle("low", g.enemy_health <= 2 && g.enemy_health > 0);
+  $("link").classList.toggle("ok", Date.now() - lastOk < 1500);
+  $("reticle").classList.toggle("locked", !!s.locked);
+  $("lockText").textContent = s.locked ? (s.practice ? "LOCKED (PRACTICE)" : "LOCKED") : (s.vision.track === "off" ? "NO CAMERA" : "NO TARGET");
+  $("info").textContent = `${s.mode === "manual" ? "DRIVE" : s.mode.toUpperCase()} · ${s.reason} · tracks ${Math.round(s.motors[0] / 10)}% / ${Math.round(s.motors[1] / 10)}% · pico ${s.pico}`;
+  $("motorline").textContent = `Motors now: left ${Math.round(s.motors[0] / 10)}%, right ${Math.round(s.motors[1] / 10)}%`;
+  $("autofire").classList.toggle("on", g.auto_fire);
+  const p = g.reload_s ? 1 - g.reload_left / g.reload_s : 1;
+  $("fire").style.setProperty("--p", p.toFixed(2)); $("fire").classList.toggle("reload", g.reload_left > 0);
+  // events (hits, damage, game over)
+  for (const e of g.events) {
+    if (e.id <= lastEvent) continue;
+    lastEvent = e.id;
+    if (first) continue;                         // don't replay old events on page load
+    toast(e.text);
+    if (e.kind === "hit" || e.kind === "win") { flash("#ff4757"); vib(60); }
+    if (e.kind === "damage" || e.kind === "lose") { flash("#ffffff"); vib([120, 60, 120]); }
+    if (e.kind === "miss") vib(15);
+  }
+  first = false;
+  const over = $("over");
+  over.className = "overlay" + (g.outcome ? " show " + g.outcome : "");
+  $("overTitle").textContent = g.outcome === "win" ? "VICTORY" : "DESTROYED";
+  $("overNote").textContent = g.outcome === "win" ? `Enemy destroyed in ${g.shots} shots (${g.hits} hits).` : "Your tank is out. Motors are locked until a rematch.";
 }
-const vib = () => navigator.vibrate && navigator.vibrate(25);
-async function setMode(m) { vib(); show(await api("mode", {mode: m})); }
-document.querySelectorAll(".modes button").forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
 
-// ---------- tabs ----------
-document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
-  document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
-  document.querySelectorAll("section").forEach(s => s.classList.toggle("on", s.id === b.dataset.tab));
-  if (b.dataset.tab === "settings") loadSettings();
-  resizeSim();
-}));
+// ================= modes =================
+async function setMode(m) { vib(25); show(await api("mode", {mode: m})); }
+document.querySelectorAll("#modes button").forEach(b => b.addEventListener("pointerdown", () => setMode(b.dataset.mode)));
 
-// ---------- drive: joystick + keyboard ----------
-const speed = document.getElementById("speed");
-speed.value = localStorage.getItem("tankSpeed") || 50;
-const speedLabel = () => document.getElementById("speedv").textContent = speed.value + "%";
+// ================= driving: D-pad + analog stick =================
+const speed = $("speed");
+speed.value = localStorage.getItem("tankSpeed") || 60;
+const speedLabel = () => $("speedv").textContent = speed.value + "%";
 speedLabel();
 speed.addEventListener("input", () => { speedLabel(); localStorage.setItem("tankSpeed", speed.value); });
 
-const pad = document.getElementById("pad"), knob = document.getElementById("knob");
-let stick = {forward: 0, turn: 0}, held = false, keys = new Set();
-function placeKnob(x, y) { knob.style.left = (33 + x * 33) + "%"; knob.style.top = (33 + y * 33) + "%"; }
-function setStick(e) {
-  const r = pad.getBoundingClientRect();
+let stick = {forward: 0, turn: 0}, stickHeld = false;
+const dirs = new Set();
+function dpadVector() {
+  const f = (dirs.has("u") ? 1 : 0) - (dirs.has("d") ? 1 : 0);
+  const t = (dirs.has("r") ? 1 : 0) - (dirs.has("l") ? 1 : 0);
+  return {forward: f, turn: f ? t * 0.6 : t};      // up+right = gentle arc, right alone = spin
+}
+const driving = () => stickHeld || dirs.size > 0;
+function command() { return stickHeld ? stick : dpadVector(); }
+async function ensureDrive() { if (st && st.mode !== "manual") await setMode("manual"); }   // touching the controls takes over from AUTO
+function sendNow() { api("drive", {...command(), speed: speed.value / 100}).then(show); }
+
+document.querySelectorAll(".dpad button").forEach(b => {
+  const d = b.dataset.dir;
+  b.addEventListener("pointerdown", async e => { b.setPointerCapture(e.pointerId); vib(10); await ensureDrive(); dirs.add(d); b.classList.add("on"); sendNow(); });
+  const up = () => { if (!dirs.has(d)) return; dirs.delete(d); b.classList.remove("on"); sendNow(); };
+  b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up); b.addEventListener("lostpointercapture", up);
+});
+
+const stickEl = $("stick"), knob = stickEl.querySelector(".knob");
+function placeKnob(x, y) { knob.style.left = (28 + x * 28) + "%"; knob.style.top = (28 + y * 28) + "%"; }
+function moveStick(e) {
+  const r = stickEl.getBoundingClientRect();
   let x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1;
   const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
   stick = {forward: -y, turn: x}; placeKnob(x, y);
 }
-function releaseStick() {
-  if (!held && !keys.size) return;
-  held = false; keys.clear(); stick = {forward: 0, turn: 0}; placeKnob(0, 0);
-  api("drive", {forward: 0, turn: 0, speed: speed.value / 100}).then(show);
-}
-pad.addEventListener("pointerdown", e => { if (st && st.mode !== "manual") return; held = true; pad.setPointerCapture(e.pointerId); setStick(e); });
-pad.addEventListener("pointermove", e => { if (held) setStick(e); });
-pad.addEventListener("pointerup", releaseStick);
-pad.addEventListener("pointercancel", releaseStick);
+stickEl.addEventListener("pointerdown", async e => { stickEl.setPointerCapture(e.pointerId); await ensureDrive(); stickHeld = true; stickEl.classList.add("on"); moveStick(e); });
+stickEl.addEventListener("pointermove", e => { if (stickHeld) moveStick(e); });
+const releaseStick = () => { if (!stickHeld) return; stickHeld = false; stickEl.classList.remove("on"); stick = {forward: 0, turn: 0}; placeKnob(0, 0); sendNow(); };
+stickEl.addEventListener("pointerup", releaseStick); stickEl.addEventListener("pointercancel", releaseStick);
 
-const KEYMAP = {w: "f", arrowup: "f", s: "b", arrowdown: "b", a: "l", arrowleft: "l", d: "r", arrowright: "r"};
-addEventListener("keydown", e => {
+// ================= fire =================
+async function fire() {
+  vib(30);
+  const r = await api("fire", {});
+  if (!r) return;
+  show(r);
+  if (r.shot === "reloading") toast("Reloading…");
+}
+$("fire").addEventListener("pointerdown", fire);
+$("autofire").addEventListener("pointerdown", async () => { vib(20); show(await api("game/autofire", {on: !(st && st.game.auto_fire)})); });
+$("rematch").addEventListener("click", async () => { show(await api("game/reset", {})); await setMode("manual"); });
+$("resetGame").addEventListener("click", async () => show(await api("game/reset", {})));
+
+// keyboard (laptop testing): W A S D / arrows drive, F or Enter fires, space = STOP
+const KEYS = {w: "u", arrowup: "u", s: "d", arrowdown: "d", a: "l", arrowleft: "l", d: "r", arrowright: "r"};
+addEventListener("keydown", async e => {
   const k = e.key.toLowerCase();
+  if (e.repeat) return;
   if (k === " ") { e.preventDefault(); setMode("stop"); return; }
-  if (KEYMAP[k] && st && st.mode === "manual") { e.preventDefault(); keys.add(KEYMAP[k]); keyStick(); }
+  if (k === "f" || k === "enter") { e.preventDefault(); fire(); return; }
+  if (KEYS[k]) { e.preventDefault(); await ensureDrive(); dirs.add(KEYS[k]); document.querySelector(`.dpad [data-dir=${KEYS[k]}]`).classList.add("on"); sendNow(); }
 });
 addEventListener("keyup", e => {
-  const k = KEYMAP[e.key.toLowerCase()];
-  if (k) { keys.delete(k); keys.size ? keyStick() : releaseStick(); }
+  const d = KEYS[e.key.toLowerCase()];
+  if (d) { dirs.delete(d); document.querySelector(`.dpad [data-dir=${d}]`).classList.remove("on"); sendNow(); }
 });
-function keyStick() {
-  const f = (keys.has("f") ? 1 : 0) - (keys.has("b") ? 1 : 0), t = (keys.has("r") ? 1 : 0) - (keys.has("l") ? 1 : 0);
-  stick = {forward: f, turn: t}; placeKnob(t * 0.8, -f * 0.8);
-}
 
-// ---------- track test ----------
-const tpower = document.getElementById("tpower");
-tpower.addEventListener("input", () => document.getElementById("tpowerv").textContent = tpower.value + "%");
+// ================= settings overlay (track test + drive settings) =================
+$("gear").addEventListener("click", () => { $("menu").classList.add("show"); loadSettings(); });
+$("closeMenu").addEventListener("click", () => { $("menu").classList.remove("show"); if (st && st.mode === "test") setMode("stop"); });
+document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t.id === "tab-" + b.dataset.tab));
+}));
+const tpower = $("tpower");
+tpower.addEventListener("input", () => $("tpowerv").textContent = tpower.value + "%");
 let raw = {left: 0, right: 0}, rawActive = false, moveTimer = null;
-function drawTrack(el, v) {
-  const f = el.querySelector(".fill");
-  f.style.top = (v >= 0 ? 50 - v * 50 : 50) + "%"; f.style.height = Math.abs(v * 50) + "%";
-  el.querySelector(".val").textContent = pct(v) + "%";
-}
+function drawTrack(el, v) { const f = el.querySelector(".fill"); f.style.top = (v >= 0 ? 50 - v * 50 : 50) + "%"; f.style.height = Math.abs(v * 50) + "%"; el.querySelector(".val").textContent = Math.round(v * 100) + "%"; }
 async function ensureTest() { if (!st || st.mode !== "test") await setMode("test"); }
 document.querySelectorAll(".track").forEach(el => {
   const side = el.dataset.side;
@@ -232,11 +391,8 @@ document.querySelectorAll("[data-move]").forEach(b => b.addEventListener("click"
   raw = {left: l * p, right: r * p}; rawActive = true;
   document.querySelectorAll(".track").forEach(el => drawTrack(el, raw[el.dataset.side]));
   clearTimeout(moveTimer);
-  moveTimer = setTimeout(() => { raw = {left: 0, right: 0}; rawActive = false;
-    document.querySelectorAll(".track").forEach(el => drawTrack(el, 0)); api("raw", {...raw, speed: 1}); }, 1000);
+  moveTimer = setTimeout(() => { raw = {left: 0, right: 0}; rawActive = false; document.querySelectorAll(".track").forEach(el => drawTrack(el, 0)); api("raw", {...raw, speed: 1}); }, 1000);
 }));
-
-// ---------- settings ----------
 const SCALE = {max_speed: 100, turn_scale: 100, left_trim: 100, right_trim: 100, deadband: 100};
 function fillSettings(s) {
   if (!s) return;
@@ -248,50 +404,18 @@ document.querySelectorAll("[data-set]").forEach(i => {
   i.addEventListener("input", () => i.nextElementSibling.textContent = i.value + "%");
   i.addEventListener("change", async () => fillSettings(await api("settings", {[i.dataset.set]: i.value / SCALE[i.dataset.set]})));
 });
-document.querySelectorAll("[data-flag]").forEach(t => t.addEventListener("click", async () => {
-  vib(); fillSettings(await api("settings", {[t.dataset.flag]: !t.classList.contains("on")}));
-}));
-document.getElementById("defaults").addEventListener("click", async () => fillSettings(await api("settings",
+document.querySelectorAll("[data-flag]").forEach(t => t.addEventListener("click", async () => fillSettings(await api("settings", {[t.dataset.flag]: !t.classList.contains("on")}))));
+$("defaults").addEventListener("click", async () => fillSettings(await api("settings",
   {max_speed: 0.8, turn_scale: 0.7, left_trim: 1, right_trim: 1, deadband: 0.03, left_invert: false, right_invert: false, swap_sides: false})));
 
-// ---------- preview (top-down tank driven by the motor commands) ----------
-const sim = document.getElementById("sim"), ctx = sim.getContext("2d");
-let pose = {x: 0.5, y: 0.5, a: -Math.PI / 2}, trail = [], lastFrame = performance.now();
-function resizeSim() { const r = sim.getBoundingClientRect(); sim.width = r.width * devicePixelRatio; sim.height = r.height * devicePixelRatio; }
-addEventListener("resize", resizeSim); resizeSim();
-sim.addEventListener("click", () => { pose = {x: 0.5, y: 0.5, a: -Math.PI / 2}; trail = []; });
-function frame(t) {
-  const dt = Math.min(0.1, (t - lastFrame) / 1000); lastFrame = t;
-  const W = sim.width, H = sim.height, u = Math.min(W, H);
-  if (st && Date.now() - lastOk < 1500) {
-    const l = st.motors[0] / 1000, r = st.motors[1] / 1000;
-    const v = (l + r) / 2 * 0.6, w = (r - l) * 2.2;          // arbitrary preview units
-    pose.a -= w * dt;
-    pose.x = (pose.x + Math.cos(pose.a) * v * dt * u / W + 1) % 1;
-    pose.y = (pose.y + Math.sin(pose.a) * v * dt * u / H + 1) % 1;
-    if (v || w) { trail.push([pose.x, pose.y]); if (trail.length > 300) trail.shift(); }
-  }
-  ctx.clearRect(0, 0, W, H);
-  ctx.strokeStyle = "#4c8dff55"; ctx.lineWidth = 2 * devicePixelRatio; ctx.beginPath();
-  trail.forEach(([x, y], i) => { const px = x * W, py = y * H; if (i && Math.abs(px - trail[i - 1][0] * W) < W / 2 && Math.abs(py - trail[i - 1][1] * H) < H / 2) ctx.lineTo(px, py); else ctx.moveTo(px, py); });
-  ctx.stroke();
-  const s = u * 0.12;
-  ctx.save(); ctx.translate(pose.x * W, pose.y * H); ctx.rotate(pose.a + Math.PI / 2);
-  ctx.fillStyle = "#4c8dff"; ctx.fillRect(-s * 0.6, -s * 0.55, s * 0.28, s * 1.1); ctx.fillRect(s * 0.32, -s * 0.55, s * 0.28, s * 1.1);
-  ctx.fillStyle = "#e8eaed"; ctx.fillRect(-s * 0.32, -s * 0.42, s * 0.64, s * 0.84); ctx.fillRect(-s * 0.06, -s * 0.85, s * 0.12, s * 0.6);
-  ctx.restore();
-  requestAnimationFrame(frame);
-}
-requestAnimationFrame(frame);
-
-// ---------- send loops ----------
-setInterval(async () => {
-  if ((held || keys.size) && st && st.mode === "manual") show(await api("drive", {...stick, speed: speed.value / 100}));
-  else if (rawActive && st && st.mode === "test") show(await api("raw", {...raw, speed: 1}));
-}, 66);                                                    // ~15 Hz while driving
-setInterval(async () => { if (!held && !keys.size && !rawActive) show(await api("ping", {})); }, 250);
-setInterval(() => { if (Date.now() - lastOk > 1500 && st) show(st); }, 500);   // show LINK LOST
-document.addEventListener("visibilitychange", () => { if (document.hidden) { releaseStick(); rawActive = false; } });
+// ================= loops =================
+setInterval(() => {
+  if (driving() && st && (st.mode === "manual" || st.mode === "auto")) api("drive", {...command(), speed: speed.value / 100}).then(show);
+  else if (rawActive && st && st.mode === "test") api("raw", {...raw, speed: 1}).then(show);
+}, 66);                                                       // ~15 Hz while driving
+setInterval(() => { if (!driving() && !rawActive) api("ping", {}).then(show); }, 200);
+setInterval(() => $("link").classList.toggle("ok", Date.now() - lastOk < 1500), 500);
+document.addEventListener("visibilitychange", () => { if (document.hidden) { dirs.clear(); releaseStick(); rawActive = false; } });
 api("status").then(show);
 </script>
 </body>

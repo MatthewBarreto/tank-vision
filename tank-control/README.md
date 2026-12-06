@@ -115,31 +115,32 @@ Android Chrome menu ⋮ → "Add to Home screen"; iPhone Safari share button →
 `http://<address>:8080/?key=1234` once so nobody else on the network can drive it
 (the phone remembers the key).
 
-Mode buttons along the top (STOP is always one tap away):
+The screen works like a game pad (turn the phone sideways for the best layout):
 
-- **DRIVE**: drag the joystick; let go and it stops. If the phone stops sending for 0.5 s, the tank stops.
-  A laptop browser can use W A S D or the arrow keys, and space for STOP.
-- **AUTO**: the tank searches for the red target (turning in place in short
-  bursts toward where it last saw it), follows it at the vision controller's
-  capped speed, and holds still when it briefly loses it.
-- **TEST**: drive each track on its own from two sliders, or use the timed
-  buttons (forward, back, spin left, spin right for 1 s). Use it with the tank
-  lifted to check that each track turns the right way.
-- **STOP**: always stops, and stays stopped until you pick another mode.
+- **Health bars**: YOU (green) and ENEMY (red), 7 hits each (`--health` changes it).
+- **D-pad** (left): ▲ forward, ▼ back, ◀ ▶ spin in place; ▲ + ▶ is a gentle arc.
+- **Analog stick** (right): proportional driving, push further to go faster.
+- **FIRE**: hit scan. The shot hits only if the camera has a confirmed target
+  under the crosshair at that moment (the crosshair turns red and says LOCKED);
+  otherwise it is a miss. The ring around FIRE shows the 1 s reload (`--reload`).
+- **AUTO-FIRE**: when on, the tank fires by itself whenever it is locked, so you
+  just drive the crosshair onto the enemy. AUTO mode always auto-fires.
+- **DRIVE / AUTO / STOP**: touching the D-pad or stick takes over from AUTO.
+  STOP always stops and stays stopped until you pick another mode.
+- At 0 health the tank is **destroyed**: motors lock until REMATCH. At 0 enemy
+  health you get **VICTORY**.
+- **⚙** opens the Track test (each track on its own, timed 1 s moves) and Drive
+  settings (speed cap, turning, per-track power, dead zone, flip/swap tracks).
+  Everything is a percentage of full power, so no wheel or track size is needed.
+  Settings are saved to `tank-control/settings.json` on the Pi (not in git).
+- Laptop: W A S D or arrows drive, F or Enter fires, space = STOP.
 
-Tabs:
+**Two tanks:** start each with `--peer http://<other-pi>:8080`. Each hit we
+land is sent to the other tank so its own YOU bar drops, and REMATCH resets both.
+Without `--peer`, the ENEMY bar still counts your hits.
 
-- **Drive**: joystick, speed slider, and a preview that draws a little tank
-  moving the way the motors are being told to move. It is not the real
-  position, so you can try the controls with no robot (`--dry-run`).
-- **Track test**: the TEST sliders and timed moves.
-- **Settings**: top speed cap, turning sensitivity, left/right track power
-  (fixes drifting), joystick dead zone, flip left track, flip right track, and
-  swap sides. Everything is a percentage of full power, so no wheel or track
-  size is needed. Changes apply at once and are saved to
-  `tank-control/settings.json` on the Pi (not in git, so each tank keeps its own).
-
-Try it with no robot at all: `python3 tank-control/run_tank.py --dry-run --no-camera`,
+Try it with no robot at all: `python3 tank-control/run_tank.py --dry-run --no-camera --practice`
+(`--practice` makes every shot count as locked so you can see hits and the health bars),
 then open `http://<pi-address>:8080` (or `http://localhost:8080` on the Pi itself).
 
 `--require-phone` makes AUTO stop if the phone page is closed (dead-man switch).

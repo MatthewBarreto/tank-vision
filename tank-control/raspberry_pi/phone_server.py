@@ -10,6 +10,10 @@ API (JSON):
     POST /api/raw    {"left","right","speed"}     TEST mode: each track directly
     POST /api/mode   {"mode": "manual"|"auto"|"stop"|"test"}
     POST /api/ping   {}                    heartbeat while the page is open
+    POST /api/fire   {}                    pull the trigger (hit scan)
+    POST /api/game/autofire {"on": bool}
+    POST /api/game/reset {}                rematch (also resets the other tank if linked)
+    POST /api/game/damage {}               the OTHER tank's Pi reports it hit us
     GET  /api/settings                     drive settings (speed cap, turning, trims, flips)
     POST /api/settings {"max_speed": 0.6, "left_invert": true, ...}   change and save
 If a key is set (--key), every /api request must send header X-Tank-Key, and
@@ -35,8 +39,10 @@ STATIC = {  # path -> (file, content type). Only these files are served.
 
 
 def make_server(modes: ModeManager, status_fn, host: str = "0.0.0.0", port: int = 8080,
-                key: str | None = None, clock=time.monotonic, settings=None) -> ThreadingHTTPServer:
-    """settings: object with get() -> dict and set(dict) -> dict (SettingsStore), or None."""
+                key: str | None = None, clock=time.monotonic, settings=None,
+                game=None, is_locked=lambda now: False) -> ThreadingHTTPServer:
+    """settings: object with get() -> dict and set(dict) -> dict (SettingsStore), or None.
+    game: raspberry_pi.game.Game or None. is_locked(now): vision has the target in the crosshair."""
     files = {path: ((WEB / name).read_bytes(), ctype) for path, (name, ctype) in STATIC.items()}
 
     class Handler(BaseHTTPRequestHandler):
@@ -96,6 +102,22 @@ def make_server(modes: ModeManager, status_fn, host: str = "0.0.0.0", port: int 
                         raise ValueError("settings are not available")
                     self._json(200, settings.set(data))
                     return
+                elif self.path.startswith("/api/fire") or self.path.startswith("/api/game/"):
+                    if game is None:
+                        raise ValueError("game is not running")
+                    if self.path == "/api/fire":
+                        result = game.fire(now, is_locked(now), "trigger")
+                        self._json(200, {**status_fn(), "shot": result})
+                        return
+                    if self.path == "/api/game/autofire":
+                        game.set_auto_fire(bool(data.get("on")))
+                    elif self.path == "/api/game/reset":
+                        game.reset(notify=not data.get("from_peer"))
+                    elif self.path == "/api/game/damage":
+                        game.take_damage()
+                    else:
+                        self._json(404, {"error": "not found"})
+                        return
                 elif self.path == "/api/mode":
                     modes.set_mode(str(data.get("mode")), now)
                 elif self.path == "/api/ping":
