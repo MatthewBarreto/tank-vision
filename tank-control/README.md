@@ -192,7 +192,7 @@ the real turn speed (see FIRST_RUN step 11) or the memory points the wrong way.
 runs 20 matches in a made-up 2.4 m arena with boxes and a wandering enemy, using
 the real AI, tracking and game code with a faked camera and perfect motors.
 Typical result: a hit in 95–100 % of matches, median first hit 10–27 s, about
-70–78 % of shots hit, no long stucks. That shows the logic works; it does not
+67–77 % of shots hit, no long stucks. That shows the logic works; it does not
 show the real camera sees walls that cleanly or the real tank turns at the
 assumed speed. `sim/sample_match.png` is one match (green = AI, red = enemy).
 
