@@ -21,7 +21,7 @@ phone joystick ─────────────────────�
 **First time? Follow [FIRST_RUN.md](FIRST_RUN.md) step by step.**
 
 **Status: nothing here has run on the real hardware yet.** What is verified:
-the logic tests (`tank-control/tests`), the Pico firmware run on a PC with a
+the logic tests (`tank-control/tests`), the AI in a 2-D simulator (`sim/`), the Pico firmware run on a PC with a
 fake `machine` module (commands, ramp, `TIMEOUT` stop, brake, bad-line `ERR`),
 vision → autonomy → wheel commands on synthetic frames, and
 `run_tank.py --dry-run` driven over the phone API. Pins, PWM frequency,
@@ -39,7 +39,13 @@ vision → autonomy → wheel commands on synthetic frames, and
 | `pico/config.py` | **Pins, inversion, min duty, timeouts: edit this** |
 | `raspberry_pi/differential_drive.py` | forward/turn (or ROS Twist) → left/right |
 | `raspberry_pi/serial_bridge.py` | Sends commands to the Pico, reads replies |
-| `raspberry_pi/autonomy.py` | SEARCH → TRACK → HOLD behaviour from vision |
+| `raspberry_pi/autonomy.py` | The AI: roam, avoid walls, search, chase, fire (see "AUTO: the AI" below) |
+| `raspberry_pi/obstacles.py` | Camera-only wall sensing (free floor ahead) and stuck detection |
+| `raspberry_pi/arena_memory.py` | Adaptive memory: where the enemy was seen, where we got stuck |
+| `raspberry_pi/turret_aim.py` | AI aims the pan servo when the camera is on the turret; hull follows |
+| `sim/arena_sim.py` | 2-D arena simulator to test the AI without the robot (`--turret` for the servo turret) |
+| `sim/replay/` | Animated replay page of simulated matches (`sim/export_replay.py` makes `data.json`) |
+| `check_floor.py` | Live check of the wall sensing on the Pi (no motors) |
 | `raspberry_pi/mode_manager.py` | Who drives: phone, autonomy, or nobody |
 | `raspberry_pi/phone_server.py` + `web/` | Phone controller app (served by the Pi) |
 | `raspberry_pi/settings_store.py` | Saves settings changed in the app |
@@ -124,7 +130,8 @@ The screen works like a game pad, Wentworth-themed (gold and black, leopard spla
   under the crosshair at that moment (the crosshair turns red and says LOCKED);
   otherwise it is a miss. The ring around the stick's centre shows the 1 s reload (`--reload`).
 - **AUTO-FIRE**: when on, the tank fires by itself whenever it is locked, so you
-  just drive the crosshair onto the enemy. AUTO mode always auto-fires.
+  just drive the crosshair onto the enemy. In AUTO the AI pulls the trigger
+  itself when the enemy is *near* the crosshair, so its shots can hit or miss.
 - **AI ON/OFF** switch at the top: ON = AUTO mode, the tank drives, aims and
   shoots by itself; OFF = you drive. Touching the D-pad or stick turns AI off and
   gives you control. **STOP** always stops; driving again or turning AI on leaves it.
@@ -150,9 +157,57 @@ then open `http://<pi-address>:8080` (or `http://localhost:8080` on the Pi itsel
 To start on boot, see `systemd/tank.service`. Trims and autonomy timings can be
 set in the app, or in `tank-control/settings.json` (see `settings.example.json`).
 
-Limits to know: there is no distance or bump sensor in the hardware list, so
-AUTO cannot see walls. It only turns in place while searching and only drives
-toward a confirmed target.
+## AUTO: the AI
+
+AUTO (the app's AI ON switch) is a state machine that adapts during the match. No
+trained model: it works on the first run and every number can be tuned.
+
+| State | What the tank does |
+|---|---|
+| SEARCH | Spins in short bursts, pausing so the camera gets sharp frames. Starts toward where the enemy was last seen. After a full turn it picks a new direction (away from walls it hit and from where it just drove) and goes to ROAM. |
+| ROAM | Drives forward slowly, steering toward the side with more open floor. Searches again after `roam_s`. |
+| AVOID | Floor ahead is blocked: turns toward the open side until the way is clear. |
+| ESCAPE | Driving but the picture is not changing (pushing a wall): backs up, turns ~100°, and remembers that direction as blocked. |
+| TRACK | Enemy confirmed: steers onto it and keeps distance (never drives forward into a blocked path). **Fires when the enemy is within `fire_aim_x` of the crosshair.** game.py scores a HIT only if the target is really under the crosshair, otherwise a MISS ("AI shot missed"). |
+| HOLD / WAIT | Enemy just lost: wait a moment. No camera frames: stand still. |
+
+**Sensors: the camera is the only one.** Walls are found by `obstacles.py`: it
+samples the floor colour right in front of the tank and measures how far up the
+picture that floor continues on the left, centre and right. "Stuck" is the
+picture not changing while driving forward. Weak spots: walls the same colour as
+the floor, strong shadows/reflections, things beside the tank (outside the camera
+view), and anything behind it when ESCAPE backs up (it reverses blind for 1 s). A cheap HC-SR04 ultrasonic sensor on the Pico would make wall
+avoidance much more reliable; the AI takes any `ObstacleReport`, so one can be
+added later without changing the state machine.
+
+**Adaptive memory** (`arena_memory.py`): heading is estimated from the turn
+commands (no compass), so the memory fades over time. Set `turn_rate_dps` to
+the real turn speed (see FIRST_RUN step 11) or the memory points the wrong way.
+`"adaptive": false` turns it off.
+
+**Tuning**: all AI numbers are in `settings.json` under `"autonomy"` (wall sensing under `"obstacles"`) (see
+`settings.example.json` for every field and its default). Main ones:
+`roam_speed`, `block_free` / `clear_free` (how cautious near walls),
+`stuck_motion`, `fire_aim_x` (smaller = fewer, more accurate shots),
+`turn_rate_dps`.
+
+**Turret (micro servo, pan only)**: if the camera is mounted on the turret,
+set `"turret": {"enabled": true}` in `settings.json` and `TURRET_ENABLED = True`
+in `pico/config.py`. In AUTO the turret then swings onto the enemy (at most
+2° per tick so the tracker keeps the target), the hull turns to bring the
+turret back to centre, and the turret recentres 1 s after the enemy is lost.
+Wall sensing pauses while the turret is turned away from straight ahead. In
+DRIVE the turret stays centred. If it swings the wrong way, set `"pan_invert": true`.
+In the simulator the turret version scores about the same as hull-only aiming
+(hits in 95–100 % of matches) and bumps into walls less.
+
+**Simulator**: `python3 tank-control/sim/arena_sim.py --compare --png match.png`
+runs 20 matches in a made-up 2.4 m arena with boxes and a wandering enemy, using
+the real AI, tracking and game code with a faked camera and perfect motors.
+Typical result: a hit in 95–100 % of matches, median first hit 10–27 s, about
+67–77 % of shots hit, no long stucks. That shows the logic works; it does not
+show the real camera sees walls that cleanly or the real tank turns at the
+assumed speed. `sim/sample_match.png` is one match (green = AI, red = enemy).
 
 ## ROS 2 later
 

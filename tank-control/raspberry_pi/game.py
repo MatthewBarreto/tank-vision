@@ -6,7 +6,8 @@
   has a confirmed target under the crosshair at that moment ("locked").
   Otherwise it is a miss. After any shot the gun reloads for `reload_s`.
 - Auto-fire: when on, the tank fires by itself whenever it is locked and loaded.
-  AUTO mode always auto-fires.
+  In AUTO the AI pulls the trigger itself when the enemy is near the
+  crosshair (source "ai"), so its shots can hit or miss.
 - At 0 health our tank is destroyed: the control loop stops the motors until a
   rematch. At 0 enemy health we win and firing stops.
 - Optional link: with a peer URL, each of our hits is also sent to the other
@@ -83,6 +84,8 @@ class Game:
             if not locked:
                 if source == "trigger":
                     self._event("miss", "Miss: no target in the crosshair")
+                elif source == "ai":
+                    self._event("miss", "AI shot missed")
                 return "miss"
             self.hits += 1
             self.enemy_health -= 1

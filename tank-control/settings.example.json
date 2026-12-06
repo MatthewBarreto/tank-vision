@@ -9,9 +9,63 @@
   "autonomy": {
     "vision_stale_s": 0.5,
     "lost_grace_s": 1.0,
-    "search_turn": 0.45,
+    "search_turn": 0.6,
     "search_burst_s": 0.35,
-    "search_pause_s": 0.45,
-    "search_flip_after": 12
+    "search_pause_s": 0.3,
+    "search_sweep_deg": 360.0,
+    "search_flip_after": 30,
+    "roam_enabled": true,
+    "roam_speed": 0.7,
+    "roam_steer": 0.8,
+    "roam_s": 8.0,
+    "block_free": 0.3,
+    "clear_free": 0.5,
+    "avoid_turn": 0.5,
+    "avoid_max_s": 2.5,
+    "env_stale_s": 0.5,
+    "stuck_motion": 1.5,
+    "stuck_after_s": 0.8,
+    "stuck_min_forward": 0.15,
+    "escape_reverse": 0.5,
+    "escape_back_s": 1.0,
+    "escape_turn_deg": 100.0,
+    "escape_turn_max_s": 2.5,
+    "reorient_max_s": 3.0,
+    "fire_aim_x": 0.12,
+    "adaptive": true,
+    "turn_rate_dps": 90.0,
+    "half_fov_deg": 31.0,
+    "memory_decay_per_s": 0.03
+  },
+  "obstacles": {
+    "color_tol": 18.0,
+    "horizon_frac": 0.45
+  },
+  "turret": {
+    "enabled": false,
+    "pan_centre": 90.0,
+    "tilt_centre": 90.0,
+    "pan_limits": [
+      20.0,
+      160.0
+    ],
+    "tilt_limits": [
+      60.0,
+      120.0
+    ],
+    "use_tilt": false,
+    "pan_invert": false,
+    "tilt_invert": false,
+    "half_fov_deg": 31.0,
+    "half_vfov_deg": 24.0,
+    "aim_gain": 0.5,
+    "aim_deadband": 0.03,
+    "max_step_deg": 2.0,
+    "return_delay_s": 1.0,
+    "return_dps": 60.0,
+    "hull_gain": 1.0,
+    "hull_max_turn": 0.6,
+    "hull_deadband_deg": 8.0,
+    "centred_tol_deg": 10.0
   }
 }
