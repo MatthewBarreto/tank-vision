@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#121011">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
-<link rel="apple-touch-icon" href="icon.svg">
+<link rel="apple-touch-icon" href="logo-512.png">
 <title>Tank controller · Wentworth Tank Battle</title>
 <style>
   :root { /* Wentworth Leopards: gold #FBBC09, black #231F20, white. Health bars stay red. */
@@ -112,7 +112,7 @@
   #splash { position:fixed; inset:0; z-index:40; background:radial-gradient(circle at 50% 45%, #2a2416 0%, #0c0b0b 75%);
             display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; transition:opacity .5s; }
   #splash.hide { opacity:0; pointer-events:none; }
-  #splash img { width:min(42vmin, 220px); height:min(42vmin, 220px); object-fit:contain; animation:pop .7s cubic-bezier(.2,1.4,.4,1) both; }
+  #splash img { width:min(46vmin, 240px); height:min(46vmin, 240px); object-fit:cover; border-radius:50%; background:#fff; border:5px solid var(--gold); box-shadow:0 0 40px #FBBC0955; animation:pop .7s cubic-bezier(.2,1.4,.4,1) both; }
   @keyframes pop { from { transform:scale(.6); opacity:0; } }
   #splash .t1 { font-size:min(7vmin, 34px); letter-spacing:.3em; color:#fff; font-weight:800; }
   #splash .t2 { font-size:min(4vmin, 18px); letter-spacing:.45em; color:var(--gold); }
@@ -199,7 +199,7 @@
   <div id="rotate"><div class="phone"></div><b>TURN YOUR PHONE SIDEWAYS</b><div class="note">The controller only works in landscape, like a game pad.</div></div>
 
   <div id="splash">
-    <img id="splashLogo" src="logo.png" alt="Wentworth Leopards" onerror="this.onerror=null; this.src='leopard.svg'">
+    <img id="splashLogo" src="logo.png" alt="Wentworth Institute of Technology" onerror="this.onerror=null; this.src='leopard.svg'">
     <div class="t1">WENTWORTH</div>
     <div class="t2">TANK BATTLE</div>
     <div class="t3">tap to start</div>
@@ -240,7 +240,7 @@
       <div class="row"><label>Swap sides</label><button class="toggle" data-flag="swap_sides"></button></div>
       <button id="defaults" style="padding:11px 0">Reset drive settings</button>
       <button id="resetGame" style="padding:11px 0">Restart match (full health)</button>
-      <div class="note">App icon: Android Chrome ⋮ → "Add to Home screen". iPhone Safari share → "Add to Home Screen". Your own logo: copy a logo.png into tank-control/raspberry_pi/web/ on the Pi and restart.</div>
+      <div class="note">App icon: Android Chrome ⋮ → "Add to Home screen". iPhone Safari share → "Add to Home Screen". </div>
     </div>
   </div>
 

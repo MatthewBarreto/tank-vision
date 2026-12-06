@@ -36,7 +36,8 @@ STATIC = {  # path -> (file, content type). Only these files are served.
     "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
     "/icon.svg": ("icon.svg", "image/svg+xml"),
     "/leopard.svg": ("leopard.svg", "image/svg+xml"),
-    "/logo.png": ("logo.png", "image/png"),   # optional: drop your own logo file into web/
+    "/logo.png": ("logo.png", "image/png"),          # splash logo; leopard.svg is the fallback
+    "/logo-512.png": ("logo-512.png", "image/png"),  # home-screen icon
 }
 
 

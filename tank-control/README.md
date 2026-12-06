@@ -134,7 +134,7 @@ The screen works like a game pad, Wentworth-themed (gold and black, leopard spla
   Everything is a percentage of full power, so no wheel or track size is needed.
   Settings are saved to `tank-control/settings.json` on the Pi (not in git).
 - Laptop: W A S D or arrows drive, F or Enter fires, space = STOP.
-- **Logo**: the splash screen shows an original leopard drawing (`web/leopard.svg`). To use your own logo file instead, copy it to `tank-control/raspberry_pi/web/logo.png` on the Pi and restart.
+- **Logo**: the splash screen and home-screen icon use the Wentworth logo (`web/logo.png`, `web/logo-512.png`); `web/leopard.svg` is shown if logo.png is missing.
 
 **Two tanks:** start each with `--peer http://<other-pi>:8080`. Each hit we
 land is sent to the other tank so its own YOU bar drops, and REMATCH resets both.
