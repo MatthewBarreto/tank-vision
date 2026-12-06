@@ -108,6 +108,7 @@ class Autonomy:
         self._turn_dir = 1.0
         self._driving_since: float | None = None
         self.last_env = None
+        self.camera_offset_deg = 0.0   # set by the control loop when the camera is on a turned turret
 
     def reset(self):
         self.__init__(self.cfg)
@@ -176,7 +177,7 @@ class Autonomy:
             self._lost_since = None
             self._search_started = None
             if follow.aim_x is not None:
-                self.memory.saw_enemy(follow.aim_x)
+                self.memory.saw_enemy(follow.aim_x, self.camera_offset_deg)
                 if abs(follow.aim_x) > 0.05:
                     self._last_side = 1.0 if follow.aim_x > 0 else -1.0
                 self.fire_request = abs(follow.aim_x) <= c.fire_aim_x

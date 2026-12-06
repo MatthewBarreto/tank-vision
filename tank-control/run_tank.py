@@ -34,6 +34,7 @@ from raspberry_pi.mode_manager import ModeManager, MODES, STOP  # noqa: E402
 from raspberry_pi.phone_server import make_server, serve_in_background  # noqa: E402
 from raspberry_pi.serial_bridge import DryRunBridge, SerialBridge  # noqa: E402
 from raspberry_pi.settings_store import SettingsStore  # noqa: E402
+from raspberry_pi.turret_aim import TurretAim, TurretConfig  # noqa: E402
 
 CONTROL_HZ = 20
 DEFAULT_SETTINGS = HERE / "settings.json"
@@ -86,6 +87,10 @@ def main():
     signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
 
     drive_cfg, auto_cfg = load_settings(a.settings)
+    sdata = json.loads(Path(a.settings).read_text()) if a.settings and Path(a.settings).exists() else {}
+    turret = TurretAim(TurretConfig(**known(TurretConfig, sdata.get("turret", {}))))
+    if turret.cfg.enabled:
+        log("TURRET aiming on (camera on the turret); set TURRET_ENABLED = True in pico/config.py too")
     drive, autonomy = DifferentialDrive(drive_cfg), Autonomy(auto_cfg)
     modes = ModeManager(start_mode=a.mode, require_phone_in_auto=a.require_phone)
 
@@ -135,8 +140,22 @@ def main():
                 now = time.monotonic()
                 follow, age = vision.latest(now) if vision else (None, None)
                 env, env_age = vision.latest_env(now) if vision else (None, None)
+                if turret.cfg.enabled:
+                    autonomy.camera_offset_deg = turret.offset_deg
+                    if not turret.centred():
+                        env = None        # wall sensing assumes the camera faces straight ahead
                 af, at, astate, areason = autonomy.update(now, follow, age, env, env_age)
                 d = modes.decide(now, af, at, areason)
+                if turret.cfg.enabled:
+                    # Camera on the turret: the turret aims, the hull turns to follow it.
+                    hull = turret.update(now, follow if d.source == "auto" and age is not None
+                                         and age <= autonomy.cfg.vision_stale_s else None)
+                    if d.source == "auto" and astate == "track" and hull is not None:
+                        d.turn = hull
+                    pan_tilt = turret.command()
+                    if pan_tilt != state.get("turret") or now - state.get("turret_t", 0) > 0.5:
+                        bridge.turret(*pan_tilt)
+                        state.update(turret=pan_tilt, turret_t=now)
                 if d.source != "auto":
                     autonomy.reset()      # start fresh (search toward last side) when AUTO resumes
                     astate = "off"

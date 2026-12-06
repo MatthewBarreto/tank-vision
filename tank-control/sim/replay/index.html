@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tank AI replay</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: game-film replay, matter-of-fact about what is simulated
+   IDEA: a top-down match replay like a game's kill-cam / coach's tape
+   PICTURE: the arena itself, animated, with the AI's view cone, turret and shots
+   COLOUR and TYPE: Wentworth black #231F20 field, gold #FBBC09 for our tank, red for the enemy; Chakra Petch + Inter
+   LAYOUT: arena left, live HUD right, transport controls under; notes below */
+:root{color-scheme:dark;--bg:#231F20;--panel:#2d2829;--line:#433c3d;--ink:#f4efe6;--mute:#b5aca2;--gold:#FBBC09;--red:#e5383b;--ok:#7bd88f}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num,.state{font-family:"Chakra Petch",Inter,sans-serif}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+.lede{color:var(--mute);margin:0;max-width:70ch}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start;margin-top:18px}
+.stage{position:relative;aspect-ratio:1/1;width:100%;max-height:78vh;background:#151213;border:2px solid var(--line);border-radius:10px;overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.hud{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;display:grid;gap:14px}
+.k{font-size:13px;color:var(--mute)}
+.state{font-size:30px;line-height:1;color:var(--gold);text-transform:uppercase}
+.reason{font-size:15px;min-height:2.4em}
+.score{display:flex;gap:18px}.score div{flex:1}.num{font-size:28px;line-height:1}
+.bars{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;align-items:end;height:70px}
+.bar{background:#1b1718;border-radius:4px;height:100%;position:relative;overflow:hidden}
+.bar i{position:absolute;left:0;right:0;bottom:0;background:var(--ok);transition:height .1s}
+.bar.low i{background:var(--red)}
+.blab{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;font-size:13px;color:var(--mute)}
+.dial{display:flex;align-items:center;gap:12px}
+.dial svg{width:84px;height:50px;flex:none}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--gold);color:#231F20;border-color:var(--gold)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+input[type=range]{flex:1 1 220px;accent-color:var(--gold);height:44px}
+.time{font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:14px;color:var(--mute);margin-top:10px}
+.legend b{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;border-top:1px solid var(--line)}
+.notes h2{font-size:20px;margin:0 0 6px}
+.notes p,.notes li{color:var(--mute);margin:0 0 8px}
+.notes ul{padding-left:18px;margin:0}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}.hud{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<div class="band">
+  <h1>Tank AI: simulated match replay</h1>
+  <p class="lede">Our tank (gold) runs the real autonomy code with the camera and gun on a pan-only servo turret. It hunts the red tank around the boxes and fires hit-scan shots that can miss. This is a simulation: the camera, motors and arena are made up.</p>
+  <div class="wrap">
+    <div>
+      <div class="stage"><canvas id="cv" aria-label="Top-down arena replay"></canvas></div>
+      <div class="controls">
+        <button id="play" aria-pressed="false">Play</button>
+        <input id="scrub" type="range" min="0" max="600" value="0" step="1" aria-label="Match time">
+        <span class="time" id="time">0.0 s</span>
+        <button class="spd" data-s="1" aria-pressed="true">1×</button>
+        <button class="spd" data-s="2" aria-pressed="false">2×</button>
+        <button class="spd" data-s="4" aria-pressed="false">4×</button>
+      </div>
+      <div class="tabs" id="tabs"></div>
+      <div class="legend">
+        <span><b style="background:var(--gold)"></b>Our AI tank and turret</span>
+        <span><b style="background:var(--red)"></b>Enemy tank</span>
+        <span><b style="background:rgba(251,188,9,.35)"></b>Camera view</span>
+        <span><b style="background:var(--ok)"></b>Open floor the camera sees</span>
+      </div>
+    </div>
+    <aside class="hud" aria-live="off">
+      <div><div class="k">AI state</div><div class="state" id="state">loading</div><div class="reason" id="reason"></div></div>
+      <div class="score">
+        <div><div class="k">Hits</div><div class="num" id="hits">0</div></div>
+        <div><div class="k">Misses</div><div class="num" id="miss">0</div></div>
+        <div><div class="k">Accuracy</div><div class="num" id="acc">–</div></div>
+      </div>
+      <div><div class="k">Open floor ahead (camera wall sensing)</div>
+        <div class="bars"><div class="bar" id="bL"><i></i></div><div class="bar" id="bC"><i></i></div><div class="bar" id="bR"><i></i></div></div>
+        <div class="blab"><span>left</span><span>centre</span><span>right</span></div>
+        <div class="k" id="envnote"></div></div>
+      <div><div class="k">Turret (pan servo)</div>
+        <div class="dial"><svg viewBox="-50 -48 100 52" aria-hidden="true"><path d="M-40 0 A40 40 0 0 1 40 0" fill="none" stroke="#433c3d" stroke-width="6"/><line id="needle" x1="0" y1="0" x2="0" y2="-38" stroke="#FBBC09" stroke-width="4" stroke-linecap="round"/></svg>
+        <div><div class="num" id="tur">0°</div><div class="k" id="turtxt">straight ahead</div></div></div></div>
+    </aside>
+  </div>
+</div>
+<div class="band notes">
+  <div><h2>What the AI does</h2>
+    <ul><li><b>Search:</b> spins in short bursts, pausing so the camera gets sharp frames, starting toward where it last saw the enemy.</li>
+    <li><b>Roam:</b> drives toward open floor. <b>Avoid / escape:</b> turns away from walls and backs up if stuck.</li>
+    <li><b>Track:</b> the turret swings onto the enemy and the body turns to follow it. The AI fires when the enemy is near the crosshair; only shots really on target count as hits.</li></ul></div>
+  <div><h2>What is real</h2><p>The AI state machine, the tracker and follow controller from tank_vision, the turret aiming, and the game's hit and miss scoring are the same code that runs on the Pi.</p></div>
+  <div><h2>What is made up</h2><p>The camera (enemy position, dropped frames, how much floor is visible), perfect motors, an instant servo, and a 2.4 m arena with four boxes. Over 20 simulated 60-second matches like these, the AI hit the enemy in 17. None of this has run on the real tank yet.</p></div>
+</div>
+<script>
+{
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+const NAMES={0:'search',1:'roam',2:'avoid',3:'escape',4:'track',5:'hold',6:'wait'};
+const HALF_FOV=31*Math.PI/180, FREE_NEAR=0.12, FREE_FAR=0.9;
+let matches=[],m=null,F=[],idx=0,playing=false,speed=1,last=null,tpos=0;
+const stateOf=r=>{r=r||'';if(r.startsWith('enemy'))return'track';if(r.startsWith('search'))return'search';if(r.includes('exploring'))return'roam';if(r.startsWith('wall'))return'avoid';if(r.startsWith('stuck'))return'escape';if(r.startsWith('target lost'))return'hold';return'wait'};
+
+function size(){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);draw()}
+new ResizeObserver(size).observe(cv);
+
+function pick(i){m=matches[i];F=m.frames;tpos=0;$('scrub').max=F.length-1;
+  document.querySelectorAll('#tabs button').forEach((b,j)=>b.setAttribute('aria-pressed',j===i));draw()}
+
+function lerp(a,b,u){return a+(b-a)*u}
+function lerpA(a,b,u){let d=b-a;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;return a+d*u}
+
+function frameAt(t){const i=Math.min(F.length-1,Math.floor(t)),j=Math.min(F.length-1,i+1),u=t-i,a=F[i],b=F[j];
+  return{i,x:lerp(a[1],b[1],u),y:lerp(a[2],b[2],u),th:lerpA(a[3],b[3],u),tur:lerp(a[4],b[4],u),ex:lerp(a[5],b[5],u),ey:lerp(a[6],b[6],u),eth:lerpA(a[7],b[7],u),row:a}}
+
+function tank(px,s,x,y,th,body,trk,turAng){
+  const L=0.2*s,W=0.16*s;ctx.save();ctx.translate(...px(x,y));ctx.rotate(-th);
+  ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(-L/2+3,-W/2+4,L,W);
+  ctx.fillStyle=trk;ctx.fillRect(-L/2,-W/2,L,W*0.24);ctx.fillRect(-L/2,W/2-W*0.24,L,W*0.24);
+  ctx.fillStyle=body;ctx.fillRect(-L/2+2,-W/2+W*0.2,L-4,W*0.6);
+  ctx.rotate(turAng);ctx.fillStyle=trk;ctx.fillRect(0,-2.5,L*0.62,5);
+  ctx.beginPath();ctx.arc(0,0,W*0.24,0,7);ctx.fillStyle=body;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=trk;ctx.stroke();ctx.restore()}
+
+function draw(){
+  if(!m){return}
+  const W=cv.width,H=cv.height,side=Math.min(W,H),pad=side*0.03,s=(side-2*pad)/m.arena,ox=(W-side)/2,oy=(H-side)/2;
+  const px=(x,y)=>[ox+pad+x*s,oy+side-pad-y*s];
+  ctx.clearRect(0,0,W,H);
+  const[ax,ay]=px(0,m.arena);ctx.fillStyle='#1d191a';ctx.fillRect(ax,ay,m.arena*s,m.arena*s);
+  ctx.strokeStyle='rgba(255,255,255,.04)';ctx.lineWidth=1;
+  for(let g=0.2;g<m.arena;g+=0.2){const[a,b]=px(g,0),[,d]=px(0,g);ctx.beginPath();ctx.moveTo(a,ay);ctx.lineTo(a,b);ctx.moveTo(ax,d);ctx.lineTo(ax+m.arena*s,d);ctx.stroke()}
+  ctx.strokeStyle='#5a5152';ctx.lineWidth=Math.max(3,s*0.02);ctx.strokeRect(ax,ay,m.arena*s,m.arena*s);
+  for(const b of m.boxes){const[x0,y1]=px(b[0],b[3]),[x1,y0]=px(b[2],b[1]);
+    ctx.fillStyle='rgba(0,0,0,.4)';ctx.fillRect(x0+5,y1+6,x1-x0,y0-y1);
+    ctx.fillStyle='#6b6263';ctx.fillRect(x0,y1,x1-x0,y0-y1);ctx.fillStyle='#837a7b';ctx.fillRect(x0,y1,x1-x0,4)}
+  const f=frameAt(tpos),row=f.row;
+  // trails
+  const from=Math.max(0,f.i-50);
+  for(const[k,col]of[[5,'229,56,59'],[1,'251,188,9']]){ctx.beginPath();for(let i=from;i<=f.i;i++){const p=px(F[i][k],F[i][k+1]);i===from?ctx.moveTo(...p):ctx.lineTo(...p)}ctx.strokeStyle=`rgba(${col},.35)`;ctx.lineWidth=2;ctx.stroke()}
+  // camera cone (turret right = clockwise)
+  const cam=f.th-f.tur*Math.PI/180,see=row[10];
+  ctx.beginPath();ctx.moveTo(...px(f.x,f.y));
+  for(let k=0;k<=16;k++){const a=cam+HALF_FOV-2*HALF_FOV*k/16;ctx.lineTo(...px(f.x+1.3*Math.cos(a),f.y+1.3*Math.sin(a)))}
+  ctx.closePath();ctx.fillStyle=see===2?'rgba(251,188,9,.22)':'rgba(251,188,9,.09)';ctx.fill();
+  // free floor wedges (only when the turret faces forward)
+  if(row[11]>=0){const zones=[[HALF_FOV,HALF_FOV/3],[HALF_FOV/3,-HALF_FOV/3],[-HALF_FOV/3,-HALF_FOV]];
+    zones.forEach((z,k)=>{const fr=row[11+k],d=0.1+FREE_NEAR+fr*(FREE_FAR-FREE_NEAR);ctx.beginPath();
+      for(let q=0;q<=6;q++){const a=f.th+z[0]+(z[1]-z[0])*q/6;const p=px(f.x+d*Math.cos(a),f.y+d*Math.sin(a));q?ctx.lineTo(...p):ctx.moveTo(...p)}
+      ctx.strokeStyle=fr<0.3?'#e5383b':'#7bd88f';ctx.lineWidth=3;ctx.stroke()})}
+  // shots fading for 0.5 s
+  for(let i=Math.max(0,f.i-5);i<=f.i;i++){const r=F[i];if(!r[9])continue;const age=(tpos-i)/5,al=Math.max(0,1-age);
+    const c=r[3]-r[4]*Math.PI/180,o=px(r[1],r[2]);
+    const hit=r[9]===2,end=hit?px(r[5],r[6]):px(r[1]+2*Math.cos(c),r[2]+2*Math.sin(c));
+    ctx.beginPath();ctx.moveTo(...o);ctx.lineTo(...end);ctx.setLineDash(hit?[]:[8,6]);
+    ctx.strokeStyle=hit?`rgba(255,240,180,${al})`:`rgba(200,190,180,${al*0.7})`;ctx.lineWidth=hit?3:2;ctx.stroke();ctx.setLineDash([]);
+    if(hit){ctx.beginPath();ctx.arc(...end,s*0.12*(0.5+age),0,7);ctx.fillStyle=`rgba(255,120,60,${al*0.6})`;ctx.fill()}}
+  tank(px,s,f.ex,f.ey,f.eth,'#e5383b','#7a1d1f',0);
+  tank(px,s,f.x,f.y,f.th,'#FBBC09','#231F20',f.tur*Math.PI/180);
+  hud(f)}
+
+function hud(f){const row=f.row,reason=m.reasons[row[8]]||'',st=stateOf(reason);
+  $('state').textContent=st;$('reason').textContent=reason;
+  let h=0,mi=0;for(let i=0;i<=f.i;i++){if(F[i][9]===2)h++;else if(F[i][9]===1)mi++}
+  $('hits').textContent=h;$('miss').textContent=mi;$('acc').textContent=h+mi?Math.round(100*h/(h+mi))+'%':'–';
+  ['bL','bC','bR'].forEach((id,k)=>{const v=row[11+k],el=$(id);el.querySelector('i').style.height=(v<0?0:v*100)+'%';el.classList.toggle('low',v>=0&&v<0.3)});
+  $('envnote').textContent=row[11]<0?'Paused: the turret is turned, so the camera is not looking where the tank drives.':'';
+  const d=f.tur;$('tur').textContent=(d>0?'+':'')+d.toFixed(0)+'°';
+  $('turtxt').textContent=Math.abs(d)<3?'straight ahead':(d>0?'turned right':'turned left');
+  $('needle').setAttribute('transform',`rotate(${Math.max(-70,Math.min(70,d))})`);
+  $('scrub').value=Math.floor(tpos);$('time').textContent=F[f.i][0].toFixed(1)+' s'}
+
+function tick(ts){if(!playing){last=null;return}
+  if(last!=null){tpos+=(ts-last)/100*speed;if(tpos>=F.length-1){tpos=F.length-1;setPlay(false)}}
+  last=ts;draw();requestAnimationFrame(tick)}
+function setPlay(on){playing=on;$('play').textContent=on?'Pause':'Play';$('play').setAttribute('aria-pressed',on);if(on){if(tpos>=F.length-1)tpos=0;requestAnimationFrame(tick)}}
+$('play').addEventListener('click',()=>setPlay(!playing));
+$('scrub').addEventListener('input',e=>{tpos=+e.target.value;draw()});
+document.querySelectorAll('.spd').forEach(b=>b.addEventListener('click',()=>{speed=+b.dataset.s;document.querySelectorAll('.spd').forEach(x=>x.setAttribute('aria-pressed',x===b))}));
+document.addEventListener('keydown',e=>{if(e.key===' '&&e.target.tagName!=='BUTTON'&&e.target.tagName!=='INPUT'){e.preventDefault();setPlay(!playing)}});
+
+fetch('data.json').then(r=>r.json()).then(d=>{matches=d;
+  $('tabs').innerHTML=d.map((mm,i)=>`<button aria-pressed="${i===0}">Match ${i+1}: ${Number(mm.hits)} hits / ${Number(mm.shots)} shots</button>`).join('');
+  document.querySelectorAll('#tabs button').forEach((b,i)=>b.addEventListener('click',()=>{pick(i)}));
+  pick(0);size();
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)setPlay(true)})
+.catch(()=>{$('state').textContent='no data';$('reason').textContent='The replay data did not load.'});
+}
+</script>
+</body>
+</html>

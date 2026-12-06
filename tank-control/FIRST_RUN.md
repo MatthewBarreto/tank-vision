@@ -69,6 +69,13 @@ make it worse. Keep the tank **lifted off the table** until step 6.
     - Put what you found in `tank-control/settings.json`: `turn_rate_dps` under `"autonomy"`, and a changed
       `--tol` / `--horizon` as `"obstacles": {"color_tol": 25, "horizon_frac": 0.45}`. Then try AUTO in the arena. Too timid near walls → lower
       `block_free`; bumps into walls → raise it or lower `roam_speed`.
+12. **Turret (only if the camera is on the pan servo)**
+    - Servo signal → GP14, servo power from the 5 V buck (not the Pico's 3V3), grounds together.
+    - In `pico/config.py` set `TURRET_ENABLED = True`, copy it to the Pico and reset it.
+    - In `tank-control/settings.json` add `"turret": {"enabled": true}` and restart `run_tank.py`.
+    - Turn AI ON with the cup off to one side: the turret should swing toward it. If it swings away,
+      add `"pan_invert": true`. If it hits its end stop, narrow `PAN_LIMITS` in `pico/config.py` and
+      `"pan_limits"` in settings.json to match.
 
 If something stops working: the Pico stops the motors by itself 0.5 s after the Pi goes quiet,
 the terminal running `run_tank.py` shows what it is doing, and `P` in miniterm (with `run_tank.py`

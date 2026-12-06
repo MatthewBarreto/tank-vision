@@ -35,6 +35,7 @@ from raspberry_pi.autonomy import Autonomy, AutonomyConfig  # noqa: E402
 from raspberry_pi.differential_drive import DifferentialDrive, DriveConfig  # noqa: E402
 from raspberry_pi.game import Game, GameConfig  # noqa: E402
 from raspberry_pi.obstacles import ObstacleReport  # noqa: E402
+from raspberry_pi.turret_aim import TurretAim, TurretConfig  # noqa: E402
 from tank_vision.config import TargetingConfig, TrackerConfig  # noqa: E402
 from tank_vision.targeting import FollowController, on_target  # noqa: E402
 from tank_vision.tracker import Tracker  # noqa: E402
@@ -73,6 +74,7 @@ class SimConfig:
     free_near: float = 0.12          # metres: floor visible from here (bottom of image)...
     free_far: float = 0.90           # ...to here (horizon band top). free = 0..1 between
     match_s: float = 90.0
+    turret: bool = False             # camera + gun on a panning turret (micro servo, instant moves)
 
 
 @dataclass
@@ -193,14 +195,15 @@ class FakeCamera:
         self.on_frames = 0
         self._hist = []
 
-    def enemy_box(self, me: Body, enemy: Body):
+    def enemy_box(self, me: Body, enemy: Body, cam_offset_deg: float = 0.0):
         dx, dy = enemy.x - me.x, enemy.y - me.y
         dist = math.hypot(dx, dy)
-        bearing = _wrap(math.atan2(dy, dx) - me.th)          # + = left of centre
+        cam_th = me.th - math.radians(cam_offset_deg)       # turret right = clockwise
+        bearing = _wrap(math.atan2(dy, dx) - cam_th)         # + = left of centre
         if abs(bearing) > HALF_FOV * 0.98 or dist < 0.05:
             return None
         # line of sight: no box (or wall) in between
-        if self.arena.ray(me.x, me.y, me.th + bearing, max_d=dist) < dist - 0.12:
+        if self.arena.ray(me.x, me.y, cam_th + bearing, max_d=dist) < dist - 0.12:
             return None
         if self.rng.random() < self.cfg.miss_rate:
             return None
@@ -210,8 +213,8 @@ class FakeCamera:
         cy = IMG_H / 2 + self.rng.gauss(0, self.cfg.px_noise)
         return (cx - w / 2, cy - h / 2, w, h)
 
-    def frame(self, me: Body, enemy: Body, t: float):
-        box = self.enemy_box(me, enemy)
+    def frame(self, me: Body, enemy: Body, t: float, cam_offset_deg: float = 0.0):
+        box = self.enemy_box(me, enemy, cam_offset_deg)
         track = self.tracker.update(box)
         cmd = self.follow.update(track, (IMG_W, IMG_H))
         on = track.status == "confirmed" and track.box is not None and on_target(track.box, (IMG_W, IMG_H), self.tcfg)
@@ -262,7 +265,8 @@ class MatchResult:
 
 
 def run_match(seed: int, cfg: SimConfig | None = None, acfg: AutonomyConfig | None = None,
-              tcfg: TargetingConfig | None = None) -> MatchResult:
+              tcfg: TargetingConfig | None = None, trace: list | None = None) -> MatchResult:
+    """trace: pass a list to get one dict per tick (for replays)."""
     cfg = cfg or SimConfig()
     rng = random.Random(seed)
     arena = Arena(cfg, rng)
@@ -275,6 +279,7 @@ def run_match(seed: int, cfg: SimConfig | None = None, acfg: AutonomyConfig | No
     tcfg = tcfg or TargetingConfig()
     cam = FakeCamera(arena, cfg, rng, tcfg)
     ai = Autonomy(acfg or AutonomyConfig())
+    turret = TurretAim(TurretConfig(enabled=True)) if cfg.turret else None
     drive = DifferentialDrive(DriveConfig())
     game = Game(GameConfig(max_health=10_000, reload_s=1.0), log=lambda *_: None)
     speed_scale = 0.6                # phone app default
@@ -285,11 +290,21 @@ def run_match(seed: int, cfg: SimConfig | None = None, acfg: AutonomyConfig | No
     cells = set()
     t = 0.0
     while t < cfg.match_s:
-        follow, locked, env = cam.frame(me, enemy, t)
+        follow, locked, env = cam.frame(me, enemy, t, turret.offset_deg if turret else 0.0)
+        if turret:
+            ai.camera_offset_deg = turret.offset_deg
+            if not turret.centred():
+                env = None
         f, tr, state, _ = ai.update(t, follow, 0.03, env, 0.03)
+        if turret:                       # same glue as run_tank.py
+            hull = turret.update(t, follow)
+            if state == "track" and hull is not None:
+                tr = hull
         states[state] = states.get(state, 0) + 1
+        shot = None
         if ai.fire_request or locked:
-            if game.fire(t, locked, "ai") == "hit" and first_hit is None:
+            shot = game.fire(t, locked, "ai")
+            if shot == "hit" and first_hit is None:
                 first_hit = t
         left, right = drive.command(f, tr, speed_scale)
         ok = move(arena, me, left / 1000, right / 1000, cfg, others=[enemy])
@@ -308,6 +323,13 @@ def run_match(seed: int, cfg: SimConfig | None = None, acfg: AutonomyConfig | No
             w = enemy_turn * cfg.track_width / 2 / cfg.max_wheel_mps
             if not move(arena, enemy, v - w, v + w, cfg, others=[me]):
                 enemy.th = _wrap(enemy.th + math.pi * rng.uniform(0.5, 1.0))
+        if trace is not None:
+            trace.append({"t": round(t, 2), "x": round(me.x, 3), "y": round(me.y, 3), "th": round(me.th, 3),
+                          "tur": round(turret.offset_deg, 1) if turret else 0.0,
+                          "ex": round(enemy.x, 3), "ey": round(enemy.y, 3), "eth": round(enemy.th, 3),
+                          "s": state, "r": _, "shot": shot if shot in ("hit", "miss") else None,
+                          "see": follow.mode, "env": None if env is None else
+                          [round(env.left, 2), round(env.centre, 2), round(env.right, 2)]})
         me.path.append((me.x, me.y))
         enemy.path.append((enemy.x, enemy.y))
         cells.add((int(me.x / 0.2), int(me.y / 0.2)))
@@ -371,8 +393,9 @@ def main():
     p.add_argument("--enemy-speed", type=float, default=0.10)
     p.add_argument("--compare", action="store_true", help="adaptive memory on vs off")
     p.add_argument("--png", help="draw the first match to this PNG")
+    p.add_argument("--turret", action="store_true", help="camera and gun on a panning turret")
     a = p.parse_args()
-    cfg = SimConfig(match_s=a.seconds, enemy_speed=a.enemy_speed)
+    cfg = SimConfig(match_s=a.seconds, enemy_speed=a.enemy_speed, turret=a.turret)
     variants = [("adaptive", AutonomyConfig())]
     if a.compare:
         variants.append(("no memory", AutonomyConfig(adaptive=False)))

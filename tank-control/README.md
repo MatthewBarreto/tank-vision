@@ -42,7 +42,9 @@ vision → autonomy → wheel commands on synthetic frames, and
 | `raspberry_pi/autonomy.py` | The AI: roam, avoid walls, search, chase, fire (see "AUTO: the AI" below) |
 | `raspberry_pi/obstacles.py` | Camera-only wall sensing (free floor ahead) and stuck detection |
 | `raspberry_pi/arena_memory.py` | Adaptive memory: where the enemy was seen, where we got stuck |
-| `sim/arena_sim.py` | 2-D arena simulator to test the AI without the robot |
+| `raspberry_pi/turret_aim.py` | AI aims the pan servo when the camera is on the turret; hull follows |
+| `sim/arena_sim.py` | 2-D arena simulator to test the AI without the robot (`--turret` for the servo turret) |
+| `sim/replay/` | Animated replay page of simulated matches (`sim/export_replay.py` makes `data.json`) |
 | `check_floor.py` | Live check of the wall sensing on the Pi (no motors) |
 | `raspberry_pi/mode_manager.py` | Who drives: phone, autonomy, or nobody |
 | `raspberry_pi/phone_server.py` + `web/` | Phone controller app (served by the Pi) |
@@ -188,6 +190,16 @@ the real turn speed (see FIRST_RUN step 11) or the memory points the wrong way.
 `roam_speed`, `block_free` / `clear_free` (how cautious near walls),
 `stuck_motion`, `fire_aim_x` (smaller = fewer, more accurate shots),
 `turn_rate_dps`.
+
+**Turret (micro servo, pan only)**: if the camera is mounted on the turret,
+set `"turret": {"enabled": true}` in `settings.json` and `TURRET_ENABLED = True`
+in `pico/config.py`. In AUTO the turret then swings onto the enemy (at most
+2° per tick so the tracker keeps the target), the hull turns to bring the
+turret back to centre, and the turret recentres 1 s after the enemy is lost.
+Wall sensing pauses while the turret is turned away from straight ahead. In
+DRIVE the turret stays centred. If it swings the wrong way, set `"pan_invert": true`.
+In the simulator the turret version scores about the same as hull-only aiming
+(hits in 95–100 % of matches) and bumps into walls less.
 
 **Simulator**: `python3 tank-control/sim/arena_sim.py --compare --png match.png`
 runs 20 matches in a made-up 2.4 m arena with boxes and a wandering enemy, using

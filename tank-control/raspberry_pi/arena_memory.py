@@ -73,11 +73,12 @@ class ArenaMemory:
             self.blocked = [v * k for v in self.blocked]
         self._t = now
 
-    def saw_enemy(self, aim_x: float | None):
-        """aim_x: -1..1 across the image (from the follow controller)."""
+    def saw_enemy(self, aim_x: float | None, camera_offset_deg: float = 0.0):
+        """aim_x: -1..1 across the image (from the follow controller).
+        camera_offset_deg: camera pointing this far right of the hull (turret)."""
         if not self.cfg.enabled:
             return
-        off = (aim_x or 0.0) * self.cfg.half_fov_deg
+        off = camera_offset_deg + (aim_x or 0.0) * self.cfg.half_fov_deg
         i = self._sector(self.heading + off)
         self.enemy[i] = min(5.0, self.enemy[i] + 0.2)
 

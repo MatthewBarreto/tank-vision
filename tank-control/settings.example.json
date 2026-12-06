@@ -40,5 +40,32 @@
   "obstacles": {
     "color_tol": 18.0,
     "horizon_frac": 0.45
+  },
+  "turret": {
+    "enabled": false,
+    "pan_centre": 90.0,
+    "tilt_centre": 90.0,
+    "pan_limits": [
+      20.0,
+      160.0
+    ],
+    "tilt_limits": [
+      60.0,
+      120.0
+    ],
+    "use_tilt": false,
+    "pan_invert": false,
+    "tilt_invert": false,
+    "half_fov_deg": 31.0,
+    "half_vfov_deg": 24.0,
+    "aim_gain": 0.5,
+    "aim_deadband": 0.03,
+    "max_step_deg": 2.0,
+    "return_delay_s": 1.0,
+    "return_dps": 60.0,
+    "hull_gain": 1.0,
+    "hull_max_turn": 0.6,
+    "hull_deadband_deg": 8.0,
+    "centred_tol_deg": 10.0
   }
 }
