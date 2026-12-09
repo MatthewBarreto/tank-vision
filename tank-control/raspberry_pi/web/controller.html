@@ -63,6 +63,13 @@
   #reticle .ring { stroke:var(--gold); opacity:.75; }
   #reticle.locked .ring { stroke:var(--red); opacity:1; }
   #reticle.locked svg { transform:scale(.88); }
+  /* live camera view (only when run_tank.py has the camera on); its own crosshair is drawn in the picture */
+  #cam { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; z-index:0; display:none; pointer-events:none; }
+  #center.cam #cam { display:block; }
+  #center > :not(#cam) { z-index:1; }
+  #center.cam { justify-content:flex-end; }
+  #center.cam #reticle { display:none; }   /* the picture has its own crosshair at the camera centre */
+  #center.cam #lockText, #center.cam #info { background:#000a; padding:2px 10px; border-radius:10px; }
   #lockText { font-size:15px; letter-spacing:.2em; color:var(--dim); }
   #reticle.locked + #lockText { color:var(--red); }
   #info { font-size:12px; color:var(--dim); text-align:center; font-weight:500; }
@@ -168,6 +175,7 @@
   </div>
 
   <div id="center">
+    <img id="cam" alt="">
     <div id="toast"></div>
     <div id="reticle">
       <svg viewBox="0 0 100 100" fill="none" stroke-width="3" stroke-linecap="round">
@@ -272,6 +280,20 @@ async function api(path, body) {
 }
 const vib = p => navigator.vibrate && navigator.vibrate(p);
 
+// ================= camera view =================
+let camOn = false, camRetry = 0;
+function camView(want) {
+  const img = $("cam");
+  if (want && !camOn && Date.now() > camRetry) {
+    camOn = true;
+    img.onerror = () => { camOn = false; camRetry = Date.now() + 2000; $("center").classList.remove("cam"); img.removeAttribute("src"); };
+    img.onload = () => $("center").classList.add("cam");
+    img.src = "api/camera.mjpg?t=" + Date.now() + (key ? "&key=" + encodeURIComponent(key) : "");
+  } else if (!want && camOn) {
+    camOn = false; $("center").classList.remove("cam"); img.removeAttribute("src");
+  }
+}
+
 // ================= HUD =================
 function segs(el, n, max) {
   if (el.children.length !== max) el.innerHTML = "<i class='seg'></i>".repeat(max);
@@ -295,7 +317,8 @@ function show(s) {
   $("link").classList.toggle("ok", Date.now() - lastOk < 1500);
   $("reticle").classList.toggle("locked", !!s.locked);
   $("lockText").textContent = s.locked ? (s.practice ? "LOCKED (PRACTICE)" : "LOCKED") : (s.vision.track === "off" ? "NO CAMERA" : "NO TARGET");
-  $("info").textContent = `${s.mode === "auto" ? "AI ON · " + s.auto_state : s.mode === "manual" ? "AI OFF" : s.mode.toUpperCase()} · ${s.reason} · tracks ${Math.round(s.motors[0] / 10)}% / ${Math.round(s.motors[1] / 10)}% · pico ${s.pico}`;
+  camView(s.vision.track !== "off");
+  $("info").textContent = (s.vision.track !== "off" ? `cam ${s.vision.fps} fps · ` : "") + `${s.mode === "auto" ? "AI ON · " + s.auto_state : s.mode === "manual" ? "AI OFF" : s.mode.toUpperCase()} · ${s.reason} · tracks ${Math.round(s.motors[0] / 10)}% / ${Math.round(s.motors[1] / 10)}% · pico ${s.pico}`;
   $("motorline").textContent = `Motors now: left ${Math.round(s.motors[0] / 10)}%, right ${Math.round(s.motors[1] / 10)}%`;
   $("autofire").classList.toggle("on", g.auto_fire);
   const p = g.reload_s ? 1 - g.reload_left / g.reload_s : 1;
