@@ -34,6 +34,10 @@ class VisionWorker:
         self.error: str | None = None
         self.env = None              # obstacles.ObstacleReport
         self.env_t: float | None = None
+        self.preview_interval_s = 0.1   # camera view for the phone page, ~10 fps
+        self._jpeg: bytes | None = None
+        self._jpeg_seq = 0
+        self._jpeg_t = 0.0
 
     def start(self):
         self._thread = threading.Thread(target=self._run, name="vision", daemon=True)
@@ -61,6 +65,31 @@ class VisionWorker:
         with self._lock:
             return self.locked and self.locked_t is not None and now - self.locked_t <= max_age_s
 
+    def latest_jpeg(self):
+        """-> (JPEG bytes of the latest camera view with boxes and crosshair, or None; sequence number)"""
+        with self._lock:
+            return self._jpeg, self._jpeg_seq
+
+    def _preview(self, frame, result, track, cfg, on, now):
+        """Draw the detections on a copy of the frame and keep it as JPEG for the phone page."""
+        if now - self._jpeg_t < self.preview_interval_s:
+            return
+        self._jpeg_t = now
+        try:
+            import cv2
+            from tank_vision.overlay import draw, draw_targeting
+            h, w = frame.shape[:2]
+            out = draw(frame, result, track, show_rejected=False)
+            draw_targeting(out, (cfg.targeting.reticle_x * w, cfg.targeting.reticle_y * h), on_target=on)
+            ok, buf = cv2.imencode(".jpg", out, [cv2.IMWRITE_JPEG_QUALITY, 70])
+        except Exception as e:  # the preview must never stop the vision itself
+            self.log(f"CAMERA VIEW error: {type(e).__name__}: {e}")
+            self.preview_interval_s = float("inf")
+            return
+        if ok:
+            with self._lock:
+                self._jpeg, self._jpeg_seq = buf.tobytes(), self._jpeg_seq + 1
+
     def _run(self):
         try:
             from tank_vision.config import VisionConfig
@@ -82,7 +111,8 @@ class VisionWorker:
                     if self._stop.is_set():
                         break
                     frames += 1
-                    best = detector.detect(frame).best
+                    result = detector.detect(frame)
+                    best = result.best
                     track = tracker.update(None if best is None else (best.x, best.y, best.w, best.h))
                     size = (frame.shape[1], frame.shape[0])
                     now = time.monotonic()
@@ -90,6 +120,7 @@ class VisionWorker:
                     hit = hitscan.update(track, size, now)
                     on = track.status == "confirmed" and track.box is not None and on_target(track.box, size, cfg.targeting)
                     on_frames = on_frames + 1 if on else 0
+                    self._preview(frame, result, track, cfg, on, now)
                     env = None
                     if frames % 2 == 0:          # every other frame is plenty at 20 Hz control
                         env = floor.measure(frame)

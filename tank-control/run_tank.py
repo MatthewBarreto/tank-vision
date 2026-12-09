@@ -125,7 +125,8 @@ def main():
 
     store = SettingsStore(drive, a.settings, log=log)
     server = make_server(modes, status, port=a.http_port, key=a.key, settings=store,
-                         game=game, is_locked=is_locked)
+                         game=game, is_locked=is_locked,
+                         camera=vision.latest_jpeg if vision is not None else None)
     serve_in_background(server)
     log(f"PHONE CONTROLLER on http://<this-pi>:{a.http_port}/" + (f"?key={a.key}" if a.key else ""))
     log(f"START mode={modes.mode}")

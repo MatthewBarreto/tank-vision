@@ -16,6 +16,8 @@ API (JSON):
     POST /api/game/damage {}               the OTHER tank's Pi reports it hit us
     GET  /api/settings                     drive settings (speed cap, turning, trims, flips)
     POST /api/settings {"max_speed": 0.6, "left_invert": true, ...}   change and save
+    GET  /api/camera.mjpg                  live camera view with boxes (MJPEG; key may be ?key=)
+    GET  /api/camera.jpg                   one camera picture
 If a key is set (--key), every /api request must send header X-Tank-Key, and
 the page must be opened as http://<pi>:8080/?key=<key>.
 """
@@ -24,6 +26,7 @@ from __future__ import annotations
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 import threading
 import time
 
@@ -43,8 +46,9 @@ STATIC = {  # path -> (file, content type). Only these files are served.
 
 def make_server(modes: ModeManager, status_fn, host: str = "0.0.0.0", port: int = 8080,
                 key: str | None = None, clock=time.monotonic, settings=None,
-                game=None, is_locked=lambda now: False) -> ThreadingHTTPServer:
-    """settings: object with get() -> dict and set(dict) -> dict (SettingsStore), or None.
+                game=None, is_locked=lambda now: False, camera=None) -> ThreadingHTTPServer:
+    """camera: callable -> (jpeg bytes or None, sequence number), e.g. VisionWorker.latest_jpeg.
+    settings: object with get() -> dict and set(dict) -> dict (SettingsStore), or None.
     game: raspberry_pi.game.Game or None. is_locked(now): vision has the target in the crosshair."""
     files = {path: ((WEB / name).read_bytes(), ctype) for path, (name, ctype) in STATIC.items()
              if (WEB / name).exists()}
@@ -63,7 +67,9 @@ def make_server(modes: ModeManager, status_fn, host: str = "0.0.0.0", port: int 
             self.wfile.write(body)
 
         def _authorised(self) -> bool:
-            if key and self.headers.get("X-Tank-Key") != key:
+            # <img> tags cannot send headers, so the camera view may pass the key as ?key=
+            query = parse_qs(urlsplit(self.path).query)
+            if key and self.headers.get("X-Tank-Key") != key and query.get("key", [None])[0] != key:
                 self._json(403, {"error": "bad key"})
                 return False
             return True
@@ -83,8 +89,43 @@ def make_server(modes: ModeManager, status_fn, host: str = "0.0.0.0", port: int 
             elif path == "/api/settings":
                 if self._authorised():
                     self._json(200, settings.get() if settings else {})
+            elif path in ("/api/camera.jpg", "/api/camera.mjpg"):
+                if self._authorised():
+                    self._camera(stream=path.endswith(".mjpg"))
             else:
                 self._json(404, {"error": "not found"})
+
+        def _camera(self, stream: bool):
+            jpeg, seq = camera() if camera else (None, 0)
+            if jpeg is None:
+                self._json(404, {"error": "no camera picture (started with --no-camera, or camera not ready)"})
+                return
+            if not stream:
+                self.send_response(200)
+                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(jpeg)))
+                self.end_headers()
+                self.wfile.write(jpeg)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            last, idle_since = None, clock()
+            try:
+                while True:
+                    jpeg, seq = camera()
+                    if jpeg is not None and seq != last:
+                        last, idle_since = seq, clock()
+                        self.wfile.write(b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: "
+                                         + str(len(jpeg)).encode() + b"\r\n\r\n" + jpeg + b"\r\n")
+                        self.wfile.flush()
+                    elif clock() - idle_since > 5.0:
+                        return          # camera stopped; the page reconnects
+                    time.sleep(0.03)
+            except (BrokenPipeError, ConnectionResetError):
+                return                  # page closed
 
         def do_POST(self):
             if not self._authorised():
